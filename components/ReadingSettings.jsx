@@ -1,6 +1,7 @@
 'use client';
 // Text size, line spacing and focus mode for the lecture text, remembered in this browser.
 import { useEffect, useRef, useState } from 'react';
+import { play } from '@/lib/sound';
 
 const KEY = 'shelfmark-read';
 const SIZES = [['s', 'S', '16px'], ['m', 'M', '18px'], ['l', 'L', '20.5px']];
@@ -32,6 +33,7 @@ export default function ReadingSettings() {
         <div><span className="lbl">Text size</span><div className="rs-seg">{SIZES.map(([k, n]) => <button key={k} type="button" aria-pressed={s.size === k} onClick={() => set({ size: k })} style={{ fontSize: k === 's' ? 12 : k === 'm' ? 15 : 18 }}>{n}</button>)}</div></div>
         <div><span className="lbl">Line spacing</span><div className="rs-seg">{SPACES.map(([k, n]) => <button key={k} type="button" aria-pressed={s.space === k} onClick={() => set({ space: k })}>{n}</button>)}</div></div>
         <label className="rs-focus"><input type="checkbox" checked={s.focus} onChange={e => set({ focus: e.target.checked })} /><span><b>Focus mode</b><small>Dim everything but the part you are reading</small></span></label>
+        <label className="rs-focus"><input type="checkbox" checked={!!s.sound} onChange={e => { set({ sound: e.target.checked }); if (e.target.checked) play('page', { force: true }); }} /><span><b>Paper sounds</b><small>A page turn when you finish a part, a pencil when you highlight, a stamp when you finish</small></span></label>
       </div>}
     </span>
   );

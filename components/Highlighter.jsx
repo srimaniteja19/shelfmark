@@ -1,6 +1,7 @@
 'use client';
 // Select text in a module to highlight it or add a margin note. Click a highlight to edit it.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { play } from '@/lib/sound';
 import { anchorFromSelection, paint, unpaint, restyle, listHighlights, createHighlight, updateHighlight, deleteHighlight } from '@/lib/highlights';
 
 const COLORS = [['lime', 'Lime'], ['pink', 'Pink'], ['cyan', 'Cyan'], ['yellow', 'Yellow']];
@@ -57,13 +58,17 @@ export default function Highlighter({ id }) {
     try {
       const h = await createHighlight({ module: id, ch: a.ch, unit: a.unit, start: a.start, end: a.end, quote: a.quote, color });
       store.current.set(String(h.id), h); paint(lec, h); getSelection().removeAllRanges();
+      // draw it in like a marker: one stroke after another across the pieces
+      const ms = [...lec.querySelectorAll(`mark.hl[data-hl="${h.id}"]`)];
+      let at = 0; ms.forEach(m => { const w = m.textContent.length; m.style.setProperty('--d', at + 'ms'); m.style.setProperty('--t', Math.min(520, 90 + w * 9) + 'ms'); at += Math.min(420, 60 + w * 7); m.classList.add('fresh'); setTimeout(() => m.classList.remove('fresh'), at + 900); });
+      play('pencil');
       if (withNote) { const m = lec.querySelector(`mark.hl[data-hl="${h.id}"]`), r = m?.getBoundingClientRect(); if (r) setPop({ h, x: clampX(r.left + r.width / 2), top: r.top, bottom: r.bottom, note: '' }); }
     } catch (e) { flash(e.message); }
   }, [bar, id]);
 
   const save = async patch => {
     const lec = lecRef.current, h = pop.h;
-    try { const n = await updateHighlight(h.id, patch); store.current.set(String(n.id), n); restyle(lec, n); setPop(p => p && { ...p, h: n }); if ('note' in patch) { setPop(null); flash('Note saved'); } }
+    try { const n = await updateHighlight(h.id, patch); store.current.set(String(n.id), n); restyle(lec, n); setPop(p => p && { ...p, h: n }); if ('note' in patch) { setPop(null); flash('Note saved'); play('pencil'); } }
     catch (e) { flash(e.message); }
   };
   const remove = async () => {

@@ -8,6 +8,7 @@ import { useCatalog } from './Catalog';
 import { useStore, status } from '@/lib/progress';
 import { localDay } from '@/lib/activity';
 import { plan, weekIndex } from '@/lib/paths';
+import { continueAt } from '@/lib/nav';
 
 const greet = h => h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 
@@ -44,7 +45,7 @@ export function Today({ paths, total }) {
   const bits = [];
   if (days) bits.push(week.streak ? <span key="s"><b>Day {week.streak}</b> of your streak</span> : <span key="s">Read one part today to start a streak</span>);
   if (path) bits.push(<span key="p"><b>{pw}</b> of <Link href={`/paths/${path.key}`}>{path.name}</Link></span>);
-  if (reading) bits.push(<span key="r"><b>{left} min</b> left in <Link href={cat.bookPath(reading)}>{reading.title}</Link></span>);
+  if (reading) bits.push(<span key="r"><b>{left} min</b> left in <Link href={cat.bookPath(reading)} onClick={() => continueAt(reading.id, s.books[reading.id])}>{reading.title}</Link></span>);
 
   return (
     <div className="today">
@@ -119,7 +120,7 @@ export function CourseBento({ courses }) {
                 <span className="lbl">{done} of {books.length} finished</span>
               </div>
               <div className="tile-acts">
-                {next && <Link className="btn solid" href={cat.bookPath(next)}>{started ? 'Continue' : 'Start'} {cat.shelfmark(next)} <svg aria-hidden="true"><use href="#i-arrow" /></svg></Link>}
+                {next && <Link className="btn solid" href={cat.bookPath(next)} onClick={() => started && continueAt(next.id, s.books[next.id])}>{started ? 'Continue' : 'Start'} {cat.shelfmark(next)} <svg aria-hidden="true"><use href="#i-arrow" /></svg></Link>}
                 <Link className="tile-link" href={`/courses/${c.hash}`}>Open the course</Link>
               </div>
             </div>

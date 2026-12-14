@@ -3,7 +3,8 @@
 // wires the copy buttons and the "finished" button, and starts the interactive plates.
 import { useEffect } from 'react';
 import { rec, save, getStore } from '@/lib/progress';
-import { takePending, landOn } from '@/lib/nav';
+import { takePending, landOn, UNIT } from '@/lib/nav';
+import { play } from '@/lib/sound';
 import { startPlates } from '@/lib/plates';
 import { logActivity } from '@/lib/activity';
 
@@ -46,7 +47,7 @@ export default function Reader({ id, js, kit, minutes = 60 }) {
     const onClick = async e => {
       const to = e.target.closest('[data-to]');
       if (to) { e.preventDefault(); jump(to.dataset.to); history.replaceState(null, '', '#ch-' + to.dataset.to); return; }
-      if (e.target.closest('[data-finish]')) { r.finished = !r.finished; r.fat = Date.now(); save(); paint(); if (r.finished) { view.classList.add('just-finished'); setTimeout(() => view.classList.remove('just-finished'), 1800); } return; }
+      if (e.target.closest('[data-finish]')) { r.finished = !r.finished; r.fat = Date.now(); save(); paint(); if (r.finished) { play('stamp'); view.classList.add('just-finished'); setTimeout(() => view.classList.remove('just-finished'), 1800); } return; }
       const copy = e.target.closest('[data-copy]');
       if (copy) {
         const pre = copy.closest('.code')?.querySelector('pre');
@@ -77,15 +78,36 @@ export default function Reader({ id, js, kit, minutes = 60 }) {
     chs.forEach(ch => curIO.observe(ch));
     const ends = chs.map(ch => { const s = document.createElement('div'); s.dataset.end = ch.id.slice(3); s.style.height = '1px'; ch.appendChild(s); return s; });
     const endIO = new IntersectionObserver(es => {
-      for (const e of es) if (e.isIntersecting) { const cid = e.target.dataset.end; if (!r.read[cid]) { r.read[cid] = true; save(); paint(); logActivity('part'); const li = lec.querySelector(`li[data-for="${cid}"]`); li?.classList.add('just'); setTimeout(() => li?.classList.remove('just'), 900); } }
+      for (const e of es) if (e.isIntersecting) { const cid = e.target.dataset.end; if (!r.read[cid]) { r.read[cid] = true; save(); paint(); logActivity('part'); play('page'); const li = lec.querySelector(`li[data-for="${cid}"]`); li?.classList.add('just'); setTimeout(() => li?.classList.remove('just'), 900); } }
     });
     ends.forEach(s => endIO.observe(s));
 
-    const onScroll = () => {
+    // ink-fill progress: notches where each part begins, inked once you pass them
+    const notches = rib ? chs.slice(1).map(() => { const n = document.createElement('i'); n.className = 'notch'; rib.appendChild(n); return n; }) : [];
+    let marks = [];
+    const place = () => {
       const box = lec.getBoundingClientRect(), h = box.height - innerHeight;
-      rib?.style.setProperty('--p', Math.max(0, Math.min(1, -box.top / (h > 0 ? h : 1))).toFixed(4));
+      marks = chs.slice(1).map(ch => Math.max(0, Math.min(1, (ch.getBoundingClientRect().top - box.top) / (h > 0 ? h : 1))));
+      notches.forEach((n, i) => n.style.left = (marks[i] * 100).toFixed(3) + '%');
     };
-    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    // remember the paragraph you are on, so "Continue" can land exactly there
+    let idle;
+    const remember = () => {
+      const ch = chs.find(c => c.classList.contains('cur')); if (!ch) return;
+      const line = innerHeight * .35, units = [...ch.querySelectorAll(UNIT)];
+      let n = 0; for (let i = 0; i < units.length; i++) { if (units[i].getBoundingClientRect().top <= line) n = i; else break; }
+      if (r.last === ch.id.slice(3) && r.lastN !== n) { r.lastN = n; save(); }
+    };
+    const onScroll = () => {
+      const box = lec.getBoundingClientRect(), h = box.height - innerHeight, p = Math.max(0, Math.min(1, -box.top / (h > 0 ? h : 1)));
+      rib?.style.setProperty('--p', p.toFixed(4));
+      notches.forEach((n, i) => n.classList.toggle('past', p >= marks[i] - .0005));
+      clearTimeout(idle); idle = setTimeout(remember, 700);
+    };
+    const onResize = () => { place(); onScroll(); };
+    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onResize);
+    const ro = new ResizeObserver(onResize); ro.observe(lec);
+    place(); onScroll();
 
     (async () => {
       try { if (js && alive) plates = await startPlates(view, js, kit); if (!alive) plates?.stop?.(); } catch (e) { console.warn('plates failed', e); }
@@ -95,7 +117,7 @@ export default function Reader({ id, js, kit, minutes = 60 }) {
 
     return () => {
       alive = false; curIO.disconnect(); endIO.disconnect(); ends.forEach(s => s.remove());
-      removeEventListener('scroll', onScroll); removeEventListener('keydown', onKey); lec.removeEventListener('click', onClick); chs.forEach(x => x.classList.remove('cur')); sel?.removeEventListener('change', onSel);
+      removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); ro.disconnect(); clearTimeout(idle); notches.forEach(n => n.remove()); removeEventListener('keydown', onKey); lec.removeEventListener('click', onClick); chs.forEach(x => x.classList.remove('cur')); sel?.removeEventListener('change', onSel);
       plates?.stop?.(); pockets.forEach(a => a.remove());
     };
   }, [id, js, kit]);

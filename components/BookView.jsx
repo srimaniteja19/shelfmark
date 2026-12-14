@@ -35,7 +35,7 @@ export default function BookView({ b, c, m, cat, preview = null, videos = [] }) 
       <ModuleVideos videos={videos} moduleId={b.id} />
       <div className="runhead"><div className="in"><Link className="rh-course" href={coursePath(c)} title={`Back to ${c.name}`} aria-label={`Back to ${c.name}`}><svg aria-hidden="true"><use href="#i-back" /></svg>{c.code}</Link><span className="ttl">{b.title}</span><span className="now" id="rh-now"></span><span className="left" id="rh-left" aria-live="off"></span><ReadingSettings />
         <label><span hidden>Jump to a part</span><select id="rh-jump" aria-label="Jump to a part" defaultValue={L.chapters[0]?.id}>{L.chapters.map(ch => <option key={ch.id} value={ch.id}>{ch.short}</option>)}</select></label></div>
-        <div className="ribbon" id="rh-rib"></div></div>
+        <div className="ink-bar" id="rh-rib" aria-hidden="true"><b className="fill" /><b className="wet" /></div></div>
       <div id="lec" dangerouslySetInnerHTML={{ __html: L.html }} />
       <nav className="mod-nav" aria-label="More in this course">
         {prev ? <Link className="btn" href={bookPath(prev)}><svg aria-hidden="true"><use href="#i-back" /></svg> {shelfmark(prev)}: {prev.title}</Link> : <span />}

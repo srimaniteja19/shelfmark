@@ -53,6 +53,14 @@ function snippet(text, q) {
 
 export default function Search() {
   const S = useSync(), router = useRouter(), path = usePathname(), { BOOKS, COURSES, bookById, bookPath, coursePath, mini, shelfmark } = useCatalog();
+  // the "/" hint pulses once on each of your first three visits, until you have used search
+  useEffect(() => {
+    let n = 0; try { n = +localStorage.getItem('sm-hint') || 0; } catch {}
+    if (n >= 3 || sessionStorage.getItem('sm-hint-s')) return;
+    try { localStorage.setItem('sm-hint', n + 1); sessionStorage.setItem('sm-hint-s', '1'); } catch {}
+    const t = setTimeout(() => document.querySelectorAll('.sbtn kbd, .home-search kbd').forEach(k => { k.classList.remove('nudge'); void k.offsetWidth; k.classList.add('nudge'); }), 1400);
+    return () => clearTimeout(t);
+  }, []);
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [res, setRes] = useState([]), [sel, setSel] = useState(0), [note, setNote] = useState('');
   const input = useRef(null), list = useRef(null), back = useRef(null);
 
@@ -73,6 +81,7 @@ export default function Search() {
     return () => { removeEventListener('keydown', onKey); removeEventListener('sm:search', show); };
   }, [show]);
 
+  useEffect(() => { if (open) try { localStorage.setItem('sm-hint', '9'); } catch {} }, [open]);
   useEffect(() => {
     if (!open) return;
     const t = setTimeout(async () => {
@@ -114,7 +123,7 @@ export default function Search() {
             </div></li>
             <li className="empty">Or type a word or phrase. Try <b>outbox</b>, <b>TTL</b>, <b>Huffman</b>, <b>cosine</b> or <b>canary</b>.</li></>
             : res.length ? res.map((u, i) => (
-              <li key={i}><button type="button" role="option" aria-selected={i === sel} data-track={u.b.track} data-ink={u.b.ink} onClick={() => go(i)} onMouseMove={() => sel !== i && setSel(i)}>
+              <li key={u.b.id + '|' + u.ch + '|' + u.n} className="tw" style={{ '--i': i, '--n': Math.min(36, (u.isHead ? u.text : u.head || '').length) }}><button type="button" role="option" aria-selected={i === sel} data-track={u.b.track} data-ink={u.b.ink} onClick={() => go(i)} onMouseMove={() => sel !== i && setSel(i)}>
                 <span dangerouslySetInnerHTML={{ __html: mini(u.b) }} style={{ display: 'contents' }} />
                 <span className="rt"><small>{shelfmark(u.b)} · {u.b.title}</small><b>{u.isHead ? u.text : u.head}</b><p dangerouslySetInnerHTML={{ __html: snippet(u.text, q) }} /></span>
               </button></li>))

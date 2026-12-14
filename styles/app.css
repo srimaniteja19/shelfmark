@@ -637,3 +637,51 @@ html.focus-read .mast,html.focus-read footer.foot{opacity:.4}
 .rq-attach>label{display:grid;gap:6px}
 .rq-attach input{min-height:44px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:500 15px var(--disp);padding:8px 12px}
 .rq-attach input:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+
+/* =================== small cues: marker, stopped-here ribbon, ink bar, search hint =================== */
+/* 1. highlights drawn like a marker: hand-drawn ends on every line, and new ones sweep in */
+mark.hl{background-color:transparent;box-shadow:none;background-image:linear-gradient(transparent calc(100% - 2px),var(--hlc) 0),linear-gradient(color-mix(in oklab,var(--hlc) 58%,transparent),color-mix(in oklab,var(--hlc) 58%,transparent));background-repeat:no-repeat;background-size:100% 100%;-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:.18em .5em .32em .12em/.5em .28em .6em .34em;padding:0 .12em;margin:0 -.04em}
+[data-skin=night] mark.hl{background-color:transparent;background-image:linear-gradient(transparent calc(100% - 2px),var(--hlc) 0),linear-gradient(color-mix(in oklab,var(--hlc) 38%,transparent),color-mix(in oklab,var(--hlc) 38%,transparent))}
+@media(prefers-reduced-motion:no-preference){
+  mark.hl.fresh{animation:marker var(--t,320ms) cubic-bezier(.3,.7,.4,1) var(--d,0ms) both}
+}
+@keyframes marker{0%{background-size:0% 100%;box-shadow:inset 0 0 0 transparent}70%{background-size:100% 100%}100%{background-size:100% 100%}}
+
+/* 2. "You stopped here" */
+.stop-rib{position:absolute;z-index:19;width:20px;pointer-events:none;transform-origin:50% 0;animation:unroll .8s cubic-bezier(.2,.9,.25,1.12) both}
+.stop-rib i{position:absolute;inset:0;background:var(--t,var(--lime));border:2px solid var(--ink);border-top:0;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 10px),0 100%);box-shadow:3px 0 0 var(--ink)}
+.stop-rib i::after{content:"";position:absolute;left:3px;right:3px;top:0;bottom:12px;border-left:1.5px dashed color-mix(in oklab,var(--ink) 45%,transparent);border-right:1.5px dashed color-mix(in oklab,var(--ink) 45%,transparent)}
+.stop-rib span{position:absolute;left:28px;bottom:-4px;white-space:nowrap;font:700 11px var(--label);text-transform:uppercase;letter-spacing:.06em;background:var(--ink);color:var(--paper);padding:5px 8px;box-shadow:3px 3px 0 var(--t,var(--lime));animation:tagin .35s .7s cubic-bezier(.2,.9,.3,1.2) both}
+.stop-rib.tuck{animation:tuck .6s cubic-bezier(.6,0,.8,.4) both}
+.stop-rib.tuck span{animation:tagout .2s both}
+@keyframes unroll{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes tuck{from{transform:scaleY(1)}to{transform:scaleY(0)}}
+@keyframes tagin{from{opacity:0;transform:translateX(-8px) rotate(-4deg)}to{opacity:1;transform:none}}
+@keyframes tagout{to{opacity:0}}
+.stopped-here{background:color-mix(in oklab,var(--t,var(--lime)) 22%,transparent);box-shadow:-10px 0 0 color-mix(in oklab,var(--t,var(--lime)) 22%,transparent),10px 0 0 color-mix(in oklab,var(--t,var(--lime)) 22%,transparent);transition:background 1s,box-shadow 1s}
+@media(prefers-reduced-motion:reduce){.stop-rib,.stop-rib span,.stop-rib.tuck{animation:none}.stop-rib.tuck{opacity:0}}
+@media(max-width:700px){.stop-rib{width:14px}.stop-rib span{left:20px;font-size:10px}}
+
+/* 3. ink-fill progress with a notch at each part */
+.runhead .ink-bar{position:relative;height:8px;background:#2a2926;overflow:visible}
+.runhead .ink-bar .fill{position:absolute;inset:0;background:var(--t);clip-path:inset(0 calc((1 - var(--p,0)) * 100%) 0 0)}
+.runhead .ink-bar .fill::after{content:"";position:absolute;inset:0;background-image:var(--grain);opacity:.25;mix-blend-mode:multiply}
+.runhead .ink-bar .wet{position:absolute;top:-1px;bottom:-1px;width:7px;left:calc(var(--p,0) * 100% - 4px);background:color-mix(in oklab,var(--t) 70%,#fff);border-radius:0 50% 50% 0/0 40% 60% 0;opacity:calc(min(var(--p,0) * 40, 1) * (1 - max(var(--p,0) - .995, 0) * 200));filter:blur(.4px)}
+.runhead .ink-bar .notch{position:absolute;top:-3px;width:2px;height:14px;margin-left:-1px;background:#6d6960;transition:background .3s,transform .3s cubic-bezier(.2,.9,.3,1.4)}
+.runhead .ink-bar .notch.past{background:var(--white);transform:scaleY(1.25)}
+@media(prefers-reduced-motion:no-preference){.runhead .ink-bar .fill{transition:clip-path .12s linear}}
+
+/* 4. the "/" hint and typewriter results */
+@keyframes nudge{0%,100%{transform:none;box-shadow:none}20%{transform:translateY(-3px) rotate(-6deg);box-shadow:0 3px 0 var(--ink)}40%{transform:none}55%{transform:translateY(-2px) rotate(4deg);box-shadow:0 2px 0 var(--ink)}75%{transform:none}}
+@media(prefers-reduced-motion:no-preference){kbd.nudge{animation:nudge 1.1s cubic-bezier(.3,.7,.4,1) 2;display:inline-block}}
+.srch li.tw .rt b{position:relative;display:inline-block}
+@media(prefers-reduced-motion:no-preference){
+  .srch li.tw .rt b{animation:type calc(var(--n,20) * 14ms + 60ms) steps(var(--n,20)) calc(min(var(--i,0),6) * 45ms) both}
+  .srch li.tw .rt b::after{content:"";position:absolute;right:-6px;top:.1em;bottom:.1em;width:.5em;background:var(--t,var(--lime));animation:caret .9s steps(1) calc(min(var(--i,0),6) * 45ms) 1 both}
+  .srch li.tw .rt p{animation:fadein .3s calc(min(var(--i,0),6) * 45ms + 120ms) both}
+}
+@keyframes type{from{clip-path:inset(-2px 100% -2px 0)}to{clip-path:inset(-2px -10px -2px 0)}}
+@keyframes caret{0%,30%,60%{opacity:1}15%,45%{opacity:0}100%{opacity:0}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media(min-width:901px){.stop-rib span{left:auto;right:calc(100% + 10px);bottom:2px;box-shadow:-3px 3px 0 var(--t,var(--lime))}}
+@media(max-width:900px){.stop-rib span{bottom:auto;top:8px}}
