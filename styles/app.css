@@ -7,11 +7,6 @@
 
 /* library */
 .cgrid{display:grid;gap:18px}
-.cat-group{margin-bottom:28px}
-.cat-group h3{font-size:clamp(20px,2.2vw,28px);text-transform:uppercase;letter-spacing:-.03em;margin:0 0 10px}
-.cat-group h3 a{text-decoration:none;display:inline-flex;align-items:center;gap:10px}
-.cat-group h3 i{width:16px;height:16px;background:var(--t);border:2px solid var(--ink)}
-.cat-group h3 a:hover{text-decoration:underline;text-decoration-color:var(--t);text-decoration-thickness:4px}
 
 /* previous / next module */
 .mod-nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:28px var(--gut) clamp(40px,6vw,72px);border-top:var(--bw) solid var(--ink)}
@@ -70,6 +65,6 @@
 .lg-card .err{margin:0;font:700 14px/1.4 var(--read);color:var(--pink)}
 .lg-card form .btn{justify-self:start}
 .lg-card .btn[disabled]{opacity:.6;cursor:progress}
-.library .catalog-wrap{padding-top:clamp(44px,6vw,80px)}
 @media(max-width:720px){.mast.pub{flex-wrap:nowrap}.mast.pub .sbtn .keep{display:none!important}}
 @media(max-width:720px){.mast nav{overflow-x:auto;scrollbar-width:none;padding:2px 4px 6px 2px;margin:-2px -4px -6px -2px}.mast nav::-webkit-scrollbar{display:none}.mast nav a{padding:9px 11px}}
+.library .home-courses{padding-bottom:clamp(48px,7vw,96px)}
