@@ -51,7 +51,7 @@ function snippet(text, q) {
 }
 
 export default function Search() {
-  const router = useRouter(), path = usePathname(), { BOOKS, bookById, bookPath, mini, shelfmark } = useCatalog();
+  const router = useRouter(), path = usePathname(), { BOOKS, COURSES, bookById, bookPath, coursePath, mini, shelfmark } = useCatalog();
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [res, setRes] = useState([]), [sel, setSel] = useState(0), [note, setNote] = useState('');
   const input = useRef(null), list = useRef(null), back = useRef(null);
 
@@ -102,7 +102,12 @@ export default function Search() {
           <input ref={input} type="search" placeholder="Search every course" autoComplete="off" spellCheck="false" aria-controls="sres" value={q} onChange={e => setQ(e.target.value)} onKeyDown={onKey} />
           <button type="button" onClick={hide}>Esc</button></label>
         <ol id="sres" ref={list} role="listbox" aria-label="Results">
-          {!q.trim() ? <li className="empty">Type a word or phrase. Try <b>outbox</b>, <b>TTL</b>, <b>Huffman</b>, <b>cosine</b> or <b>canary</b>.</li>
+          {!q.trim() ? <>
+            <li className="jump"><span className="lbl">Go to</span><div>
+              <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library'); }}><i></i>Library</button>
+              {COURSES.map(c => <button type="button" key={c.key} data-track={c.key} onClick={() => { hide(); router.push(coursePath(c)); }}><i></i>{c.name}</button>)}
+            </div></li>
+            <li className="empty">Or type a word or phrase. Try <b>outbox</b>, <b>TTL</b>, <b>Huffman</b>, <b>cosine</b> or <b>canary</b>.</li></>
             : res.length ? res.map((u, i) => (
               <li key={i}><button type="button" role="option" aria-selected={i === sel} data-track={u.b.track} data-ink={u.b.ink} onClick={() => go(i)} onMouseMove={() => sel !== i && setSel(i)}>
                 <span dangerouslySetInnerHTML={{ __html: mini(u.b) }} style={{ display: 'contents' }} />

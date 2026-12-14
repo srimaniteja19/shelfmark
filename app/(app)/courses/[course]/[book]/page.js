@@ -38,7 +38,7 @@ export default async function Book({ params }) {
           <CoverActions id={b.id} />
         </div>
       </section>
-      <div className="runhead"><div className="in"><span className="sp"></span><span className="ttl">{b.title}</span><span className="now" id="rh-now"></span>
+      <div className="runhead"><div className="in"><Link className="rh-course" href={coursePath(c)} title={`Back to ${c.name}`} aria-label={`Back to ${c.name}`}><svg aria-hidden="true"><use href="#i-back" /></svg>{c.code}</Link><span className="ttl">{b.title}</span><span className="now" id="rh-now"></span>
         <label><span hidden>Jump to a part</span><select id="rh-jump" aria-label="Jump to a part" defaultValue={L.chapters[0]?.id}>{L.chapters.map(ch => <option key={ch.id} value={ch.id}>{ch.short}</option>)}</select></label></div>
         <div className="ribbon" id="rh-rib"></div></div>
       <div id="lec" dangerouslySetInnerHTML={{ __html: L.html }} />

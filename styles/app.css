@@ -68,3 +68,30 @@
 @media(max-width:720px){.mast.pub{flex-wrap:nowrap}.mast.pub .sbtn .keep{display:none!important}}
 @media(max-width:720px){.mast nav{overflow-x:auto;scrollbar-width:none;padding:2px 4px 6px 2px;margin:-2px -4px -6px -2px}.mast nav::-webkit-scrollbar{display:none}.mast nav a{padding:9px 11px}}
 .library .home-courses{padding-bottom:clamp(48px,7vw,96px)}
+
+/* navigation without a navbar: running head, course switcher, search "go to", footer */
+.runhead .rh-course{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;background:var(--t);color:var(--t-on);border:2px solid var(--white);font:700 12px var(--label);text-transform:uppercase;letter-spacing:.05em;text-decoration:none}
+.runhead .rh-course svg{width:14px;height:14px}
+.runhead .rh-course:hover{background:var(--white);color:#111}
+.other-courses{padding:clamp(28px,4vw,48px) var(--gut) clamp(48px,7vw,88px);border-top:var(--bw) solid var(--ink);display:grid;gap:14px}
+.other-courses .lbl{color:var(--ink2)}
+.other-courses div{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.other-courses a{display:flex;align-items:center;gap:12px;padding:14px 16px;border:2px solid var(--ink);text-decoration:none;color:var(--ink);background:var(--paper);transition:transform .15s,box-shadow .15s}
+.other-courses a:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--t)}
+.other-courses a i{width:14px;height:14px;flex:none;background:var(--t);border:2px solid var(--ink)}
+.other-courses a span{display:grid;gap:3px;flex:1;min-width:0}
+.other-courses a b{font:700 16px/1.1 var(--disp);text-transform:uppercase;letter-spacing:-.02em}
+.other-courses a small{font:700 11px var(--label);text-transform:uppercase;letter-spacing:.05em;color:var(--ink2)}
+.other-courses a svg{width:16px;height:16px;flex:none}
+.srch .jump{list-style:none;padding:14px 16px 4px;display:grid;gap:10px}
+.srch .jump .lbl{color:var(--ink2)}
+.srch .jump div{display:flex;flex-wrap:wrap;gap:8px}
+.srch .jump button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:700 12px var(--label);text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
+.srch .jump button i{width:10px;height:10px;background:var(--t);border:2px solid var(--ink)}
+.srch .jump button:hover,.srch .jump button:focus-visible{background:var(--t);color:var(--t-on)}
+footer.foot .foot-nav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 22px;padding-bottom:18px;border-bottom:1px solid #333}
+footer.foot .foot-nav a{color:var(--white);text-decoration:none;display:inline-flex;align-items:center;gap:8px;font:700 13px var(--label);text-transform:uppercase;letter-spacing:.05em;min-height:32px}
+footer.foot .foot-nav a i{width:10px;height:10px;background:var(--t);border:2px solid var(--white)}
+footer.foot .foot-nav a:hover{text-decoration:underline;text-decoration-color:var(--t);text-decoration-thickness:3px;text-underline-offset:4px}
+.srch .jump div button{width:auto!important;display:inline-flex!important;grid-template-columns:none;text-align:left}
+.srch li.empty{display:block;border:0;padding:16px 16px 24px}

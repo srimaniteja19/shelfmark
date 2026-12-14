@@ -11,7 +11,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function Course({ params }) {
-  const { courseByHash, modulesOf, booksOf, bookFor, bookPath, mini } = await getCatalog();
+  const { COURSES, courseByHash, modulesOf, booksOf, bookFor, bookPath, coursePath, mini } = await getCatalog();
   const c = courseByHash((await params).course);
   if (!c) notFound();
   const mods = modulesOf(c), built = booksOf(c), lessons = mods.reduce((a, m) => a + m.lessons.length, 0);
@@ -48,6 +48,13 @@ export default async function Course({ params }) {
           })}
         </section>))}
       </div>
+      <nav className="other-courses" aria-label="Other courses">
+        <span className="lbl">Other courses</span>
+        <div>{COURSES.filter(x => x.key !== c.key).map(x => (
+          <Link key={x.key} href={coursePath(x)} data-track={x.key}><i></i><span><b>{x.name}</b><small>{booksOf(x).length} modules</small></span><svg aria-hidden="true"><use href="#i-arrow" /></svg></Link>))}
+          <Link href="/library" data-track="courses"><i></i><span><b>Library</b><small>All courses</small></span><svg aria-hidden="true"><use href="#i-arrow" /></svg></Link>
+        </div>
+      </nav>
     </div>
   );
 }
