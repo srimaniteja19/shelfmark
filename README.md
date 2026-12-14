@@ -29,6 +29,14 @@ A private study library of long-form, interactive courses, styled like a cut-and
 - **Reading year**: the reader logs each module opened and each part finished per local day (`activity`, `/api/activity`). The library shows a year heatmap with current and longest streak.
 - **Learning paths**: `paths` holds goals as ordered module lists across courses (editable through the admin API). `/paths` lists them; starting one at a weekly pace (`user_paths`, `/api/paths`) gives a week-by-week plan that tracks progress and shows whether you are on track. The library shows your current week.
 
+## Course requests (built from the Claude chat)
+
+1. The library owner adds a request at `/requests` (stored in `requests`, status `queued`).
+2. In the Claude chat, "check my requests": Claude reads the queue (`GET /api/admin/requests?status=queued`), marks it `building`, builds the module(s), uploads them through `POST /api/admin/content` with `status: 'draft'` and the `request_id`, then marks the request `ready` with a message.
+3. Drafts never appear in the library, search or course pages. The owner previews them at `/preview/<module>`, then presses **Publish** (drafts go live) or **Send back** with notes (back to `queued`).
+
+The owner is whoever is listed in `ADMIN_EMAILS` (comma-separated), or the first account created if that is not set.
+
 ## Content admin API
 
 `/api/admin/content`, with `Authorization: Bearer <ADMIN_TOKEN>`:
@@ -51,6 +59,7 @@ Field lists are at the top of `app/api/admin/content/route.js`. This is how new 
 | `AUTH_SECRET` | Recommended | Signs session cookies. Any long random string (`openssl rand -base64 32`). Without it, a key derived from `DATABASE_URL` is used. |
 | `SIGNUP_CODE` | Recommended | If set, creating an account needs this invite code. |
 | `SIGNUP` | Optional | `closed` turns sign-ups off (sign-in still works). |
+| `ADMIN_EMAILS` | Recommended | Your email: the account that can use `/requests` and see drafts. Defaults to the first account created. |
 | `ADMIN_TOKEN` | For the admin API | A long random string (24+ characters). Without it the admin API is off. |
 
 ## Run locally

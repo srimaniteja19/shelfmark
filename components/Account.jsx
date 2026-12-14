@@ -42,6 +42,7 @@ export default function Account() {
           <p>Your reading progress and theme are saved to your account and follow you to any device you sign in on.</p>
           <dl className="stats"><div><dt>Modules opened</dt><dd>{started}</dd></div><div><dt>Finished</dt><dd>{done}<small>/{BOOKS.length}</small></dd></div></dl>
           <p className="st" role="status">{st}</p>
+          {S.user?.admin && <p className="ac-links"><a href="/requests">Course requests</a></p>}
           <div className="acts"><button type="button" className="btn solid" onClick={() => push()}>Sync now</button><button type="button" className="btn" onClick={signOut}>Sign out</button></div>
         </div>
       </div>}

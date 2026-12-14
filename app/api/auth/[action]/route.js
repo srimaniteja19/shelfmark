@@ -1,6 +1,6 @@
 // /api/auth/me (GET), /api/auth/signup, /api/auth/login, /api/auth/logout (POST)
 import { q, ensureSchema } from '@/lib/server/db';
-import { hashPassword, checkPassword, startSession, currentUser, endSession, sameOrigin, json, fail, signupMode } from '@/lib/server/auth';
+import { hashPassword, checkPassword, startSession, currentUser, endSession, sameOrigin, json, fail, signupMode, isAdmin } from '@/lib/server/auth';
 
 export const dynamic = 'force-dynamic';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -11,7 +11,7 @@ export async function GET(req, { params }) {
   if (action !== 'me') return json({ error: 'Use POST.' }, 405);
   try {
     const user = await currentUser(req);
-    return json({ user: user ? { email: user.email } : null, signup: signupMode() });
+    return json({ user: user ? { email: user.email, admin: await isAdmin(user) } : null, signup: signupMode() });
   } catch (e) { return fail(e); }
 }
 

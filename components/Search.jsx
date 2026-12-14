@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { esc } from '@/lib/catalog';
 import { useCatalog } from './Catalog';
 import { setPending, landOn } from '@/lib/nav';
+import { useSync } from '@/lib/progress';
 
 const stem = w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w;
 const toks = s => (s.toLowerCase().match(/[a-z0-9]+/g) || []);
@@ -51,7 +52,7 @@ function snippet(text, q) {
 }
 
 export default function Search() {
-  const router = useRouter(), path = usePathname(), { BOOKS, COURSES, bookById, bookPath, coursePath, mini, shelfmark } = useCatalog();
+  const S = useSync(), router = useRouter(), path = usePathname(), { BOOKS, COURSES, bookById, bookPath, coursePath, mini, shelfmark } = useCatalog();
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [res, setRes] = useState([]), [sel, setSel] = useState(0), [note, setNote] = useState('');
   const input = useRef(null), list = useRef(null), back = useRef(null);
 
@@ -109,6 +110,7 @@ export default function Search() {
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library/progress'); }}><i></i>Your progress</button>
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/paths'); }}><i></i>Learning paths</button>
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/notes'); }}><i></i>My notes</button>
+              {S.user?.admin && <button type="button" data-track="courses" onClick={() => { hide(); router.push('/requests'); }}><i></i>Requests</button>}
             </div></li>
             <li className="empty">Or type a word or phrase. Try <b>outbox</b>, <b>TTL</b>, <b>Huffman</b>, <b>cosine</b> or <b>canary</b>.</li></>
             : res.length ? res.map((u, i) => (

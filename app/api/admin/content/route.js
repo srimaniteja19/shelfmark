@@ -5,8 +5,9 @@
 //   GET  /api/admin/content?module=<id>     -> one module, with its source HTML and plates script
 //   POST /api/admin/content  { courses?: [...], modules?: [...], assets?: [...], paths?: [...], remove?: { modules?: [ids], courses?: [keys], paths?: [keys] } }
 //
-// course: { key, hash, code, name, blurb, credit?, parts: [{ name, modules: [{ no, title, short, lessons: [] }] }], position }
-// module: { id, course, no, ink, title, short, sub, plates, minutes, added, cover_svg, source_html, plates_js? }
+// course: { key, hash, code, name, blurb, credit?, parts: [{ name, modules: [{ no, title, short, lessons: [] }] }], position, status?: 'draft' | 'published' }
+// module: { id, course, no, ink, title, short, sub, plates, minutes, added, cover_svg, source_html, plates_js?, status?: 'draft' | 'published', request_id? }
+//         New modules built for a request are sent as drafts with their request_id; the owner publishes them from /requests.
 // asset:  { path: 'lectures/<file>', type, body }
 // path:   { key, name, goal, blurb, modules: [module ids in order], position }
 import { timingSafeEqual } from 'node:crypto';
@@ -56,7 +57,7 @@ export async function POST(req) {
       await q(UPSERT.course, courseParams(c));
     }
     // old '#id' links inside lectures are rewritten against the catalogue including this request
-    const data = await getCatalogData();
+    const data = await getCatalogData(true);
     const cat = makeCatalog({ courses: [...data.courses.filter(c => !courses.some(x => x.key === c.key)), ...courses],
       books: [...data.books.filter(b => !modules.some(m => m.id === b.id)), ...modules.map(m => ({ id: m.id, track: m.course }))] });
     const written = [];
