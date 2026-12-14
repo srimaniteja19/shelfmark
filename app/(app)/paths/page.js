@@ -14,7 +14,7 @@ export default async function PathsPage() {
         <h1>Learning paths</h1>
         <p className="dek">Pick a goal and a weekly pace. You get an ordered plan across courses, week by week, that tracks your progress.</p>
       </div></section>
-      <div className="pgrid">{paths.map((p, i) => {
+      <div className="pgrid stagger">{paths.map((p, i) => {
         const books = p.modules.map(cat.bookById).filter(Boolean), hours = Math.round(books.reduce((a, b) => a + b.minutes, 0) / 60);
         const courses = [...new Set(books.map(b => cat.courseOf(b).name))];
         return (

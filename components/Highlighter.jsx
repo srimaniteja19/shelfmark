@@ -43,6 +43,12 @@ export default function Highlighter({ id }) {
   }, [id]);
 
   useEffect(() => { if (pop) setTimeout(() => noteRef.current?.focus(), 0); }, [pop?.h?.id]); // eslint-disable-line
+  // n: add a note to the selected text
+  useEffect(() => {
+    if (!bar) return;
+    const on = e => { if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.target.closest?.('input, textarea')) { e.preventDefault(); add('yellow', true); } };
+    addEventListener('keydown', on); return () => removeEventListener('keydown', on);
+  }, [bar]); // eslint-disable-line
 
   const flash = m => { setMsg(m); setTimeout(() => setMsg(''), 2600); };
   const add = useCallback(async (color, withNote) => {

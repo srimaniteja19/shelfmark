@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import { ViewTransition } from 'react';
 import { StatusChip, CoverActions } from './Progress';
 import Reader from './Reader';
 import Highlighter from './Highlighter';
 import ReadingSettings from './ReadingSettings';
 import ProgressRail from './ProgressRail';
+import Crumbs from './Crumbs';
 
 // A module page: cover, running head, the lecture and its plates. Used by the reader and by draft previews.
 export default function BookView({ b, c, m, cat, preview = null }) {
@@ -13,7 +15,8 @@ export default function BookView({ b, c, m, cat, preview = null }) {
   return (
     <div className="view" data-track={b.track} data-ink={b.ink} data-book={b.id}>
       {preview}
-      <section className="cover">
+      <Crumbs items={[['Library', '/library'], [c.name, coursePath(c)], [`${shelfmark(b)} · ${b.title}`]]} />
+      <ViewTransition name={`book-${b.id}`} share="morph" default="none"><section className="cover">
         <div className="ct"><Link href={coursePath(c)}>Shelfmark · {c.name}</Link><span>{shelfmark(b)} · added {b.added}</span></div>
         <div className="cm">
           <div>
@@ -27,7 +30,7 @@ export default function BookView({ b, c, m, cat, preview = null }) {
           <span style={{ display: 'flex', alignItems: 'center', gap: 16 }}><span dangerouslySetInnerHTML={{ __html: mini(b) }} style={{ display: 'contents' }} /><span className="brand" dangerouslySetInnerHTML={{ __html: colo + 'Shelfmark' }} /></span>
           <CoverActions id={b.id} />
         </div>
-      </section>
+      </section></ViewTransition>
       <div className="runhead"><div className="in"><Link className="rh-course" href={coursePath(c)} title={`Back to ${c.name}`} aria-label={`Back to ${c.name}`}><svg aria-hidden="true"><use href="#i-back" /></svg>{c.code}</Link><span className="ttl">{b.title}</span><span className="now" id="rh-now"></span><span className="left" id="rh-left" aria-live="off"></span><ReadingSettings />
         <label><span hidden>Jump to a part</span><select id="rh-jump" aria-label="Jump to a part" defaultValue={L.chapters[0]?.id}>{L.chapters.map(ch => <option key={ch.id} value={ch.id}>{ch.short}</option>)}</select></label></div>
         <div className="ribbon" id="rh-rib"></div></div>

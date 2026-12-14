@@ -60,7 +60,7 @@ export function PathPlan({ path }) {
           : <button type="button" className="btn solid" onClick={() => set({ path: path.key, hours })}>{mine ? 'Switch to this path' : 'Start this path'}</button>}
       </div>
     </div>
-    <ol className="pp-weeks">{weeks.map((w, i) => {
+    <ol className="pp-weeks stagger">{weeks.map((w, i) => {
       const wDone = w.items.every(b => s.books[b.id]?.finished);
       return (
         <li key={w.n} className={(i === now ? 'now ' : '') + (wDone ? 'done' : '')}>

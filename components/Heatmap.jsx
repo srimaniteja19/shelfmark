@@ -9,6 +9,14 @@ const level = d => !d ? 0 : d.parts >= 7 ? 5 : d.parts >= 4 ? 4 : d.parts >= 2 ?
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
+function cheer(n) {
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+  const cols = ['var(--lime)', 'var(--pink)', 'var(--cyan)', 'var(--yellow)', 'var(--violet)'];
+  for (let i = 0; i < 48; i++) { const p = document.createElement('i'); p.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % 5]};--dx:${(Math.random() - .5) * 220}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * .35}s;width:${6 + Math.random() * 8}px;height:${6 + Math.random() * 10}px`; box.appendChild(p); }
+  const tag = document.createElement('b'); tag.textContent = `${n}-day streak`; box.appendChild(tag);
+  document.body.appendChild(box); setTimeout(() => box.remove(), 3200);
+}
+
 export default function Heatmap() {
   const [days, setDays] = useState(null);
   useEffect(() => { fetch('/api/activity').then(r => r.ok ? r.json() : { days: [] }).then(j => setDays(j.days || [])).catch(() => setDays([])); }, []);
@@ -36,6 +44,12 @@ export default function Heatmap() {
     return { cols, cur, best, active: inYear.length, parts: inYear.reduce((a, x) => a + x.parts, 0), readToday: map.has(localDay(today)) };
   }, [days]);
 
+  useEffect(() => {
+    if (!days || data.cur < 7 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const tier = data.cur >= 100 ? 100 : data.cur >= 30 ? 30 : data.cur >= 14 ? 14 : 7, key = `${tier}:${localDay(new Date(Date.now() - (data.cur - 1) * 864e5))}`;
+    try { if (localStorage.getItem('shelfmark-cheer') === key) return; localStorage.setItem('shelfmark-cheer', key); } catch {}
+    cheer(tier);
+  }, [days, data.cur]);
   const S = 13, G = 3, W = 53 * (S + G) + 28, H = 7 * (S + G) + 22;
   if (!days) return <section className="heat" aria-busy="true"><div className="heat-top"><h2><i></i>Your reading year</h2></div><Skeleton rows={1} kind="block" label="Loading your reading year" /></section>;
   const months = [];
@@ -58,7 +72,7 @@ export default function Heatmap() {
           {['Mon', 'Wed', 'Fri'].map((t, i) => <text key={t} x={0} y={22 + (1 + i * 2) * (S + G) + S - 3} className="hm-t">{t}</text>)}
           {data.cols.map((col, w) => col.map((c, k) => {
             const l = level(c.v);
-            return <rect key={c.key} x={28 + w * (S + G)} y={16 + k * (S + G)} width={S} height={S} fill={LEVELS[l][0]} stroke="var(--ink)" strokeWidth={l ? 1.5 : .6} strokeOpacity={l ? 1 : .35}>
+            return <rect key={c.key} style={{ '--w': w }} x={28 + w * (S + G)} y={16 + k * (S + G)} width={S} height={S} fill={LEVELS[l][0]} stroke="var(--ink)" strokeWidth={l ? 1.5 : .6} strokeOpacity={l ? 1 : .35}>
               <title>{c.d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}: {c.v ? `${c.v.parts} ${c.v.parts === 1 ? 'part' : 'parts'} read, ${c.v.opens} ${c.v.opens === 1 ? 'module' : 'modules'} opened` : 'no reading'}</title>
             </rect>;
           }))}

@@ -25,7 +25,7 @@ export default async function Library() {
       </section>
       <LibraryTabs current="courses" />
       <section className="home-courses" data-track="courses">
-        <div className="cgrid">{COURSES.map(c => <CourseCard key={c.key} c={c} cat={cat} />)}</div>
+        <div className="cgrid stagger">{COURSES.map(c => <CourseCard key={c.key} c={c} cat={cat} />)}</div>
       </section>
     </div>
   );

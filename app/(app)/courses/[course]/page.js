@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { ViewTransition } from 'react';
 import { notFound } from 'next/navigation';
 import { getCatalog } from '@/lib/content';
 import { StatusChip, Meter, DoneCount } from '@/components/Progress';
+import Crumbs from '@/components/Crumbs';
 
 export const revalidate = 3600;
 export const generateStaticParams = () => [];
@@ -18,6 +20,7 @@ export default async function Course({ params }) {
   const minutes = built.reduce((a, b) => a + b.minutes, 0), plates = built.reduce((a, b) => a + b.plates, 0);
   return (
     <div className="view course-page" data-track={c.key}>
+      <Crumbs items={[['Library', '/library'], [c.name]]} />
       <section className="ch-head">
         <div>
           <p className="lbl"><Link href="/library">Library</Link> · <Link href={`/notes?course=${c.hash}`}>My notes</Link> · {mods.length} {mods.length === 1 ? 'module' : 'modules'}{lessons ? ` · ${lessons} lessons` : ''} · {plates} interactive plates</p>
@@ -30,14 +33,14 @@ export default async function Course({ params }) {
             : <p className="credit">An original Shelfmark course: long-form lectures with interactive plates, exercises and further reading.</p>}
         </div>
       </section>
-      <div className="ch-body">{c.parts.map(p => ({ ...p, modules: c.credit ? p.modules : p.modules.filter(m => bookFor(c, m.no)) })).filter(p => p.modules.length).map((p, pi) => (
+      <div className="ch-body stagger">{c.parts.map(p => ({ ...p, modules: c.credit ? p.modules : p.modules.filter(m => bookFor(c, m.no)) })).filter(p => p.modules.length).map((p, pi) => (
         <section className="cpart" key={pi}><h2><span className="lbl">Part {pi + 1}</span>{p.name}</h2>
           {p.modules.map(m => {
             const b = bookFor(c, m.no);
             return (
               <article className={'mod' + (b ? ' ready' : '')} data-ink={b?.ink} key={m.no}>
                 <span className="mno">{c.code} {String(m.no).padStart(2, '0')}</span>
-                {b ? <Link href={bookPath(b)} className="mcov" aria-label={`Open ${m.title}`} dangerouslySetInnerHTML={{ __html: mini(b) }} /> : <span className="mcov"><span className="ghost"></span></span>}
+                {b ? <ViewTransition name={`book-${b.id}`} share="morph" default="none"><Link href={bookPath(b)} className="mcov" aria-label={`Open ${m.title}`} dangerouslySetInnerHTML={{ __html: mini(b) }} /></ViewTransition> : <span className="mcov"><span className="ghost"></span></span>}
                 <div className="mtxt"><h3>{b ? <Link href={bookPath(b)}>{m.title}</Link> : m.title}</h3><p>{m.short}</p>
                   {m.lessons.length > 0 && <details><summary>{m.lessons.length} lessons in the original series</summary><ol>{m.lessons.map(([n, t, slug]) => (
                     <li key={n}><span className="lbl">{n}</span><span>{t}</span><a href={`${c.credit.base}${slug}.htm`} target="_blank" rel="noopener" aria-label={`Read ${t} on kirupa.com`}>kirupa.com ↗</a></li>))}</ol></details>}

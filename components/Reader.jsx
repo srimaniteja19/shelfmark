@@ -38,6 +38,7 @@ export default function Reader({ id, js, kit, minutes = 60 }) {
       if (left) { const done = chs.filter(ch => s.read?.[ch.id.slice(3)]).length, m = Math.round(minutes * (1 - done / Math.max(1, chs.length))); left.textContent = s.finished ? 'Finished' : m > 0 ? `${m} min left` : 'Almost done'; }
       for (const ch of chs) { const cid = ch.id.slice(3); lec.querySelector(`li[data-for="${cid}"]`)?.classList.toggle('read', !!s.read?.[cid]); }
       const fin = lec.querySelector('[data-finish]');
+      view.toggleAttribute('data-finished', !!s.finished);
       if (fin) fin.innerHTML = s.finished ? '<svg aria-hidden="true"><use href="#i-check"/></svg> Finished, mark as unread' : 'Mark this module as finished';
     };
     paint();
@@ -45,7 +46,7 @@ export default function Reader({ id, js, kit, minutes = 60 }) {
     const onClick = async e => {
       const to = e.target.closest('[data-to]');
       if (to) { e.preventDefault(); jump(to.dataset.to); history.replaceState(null, '', '#ch-' + to.dataset.to); return; }
-      if (e.target.closest('[data-finish]')) { r.finished = !r.finished; r.fat = Date.now(); save(); paint(); return; }
+      if (e.target.closest('[data-finish]')) { r.finished = !r.finished; r.fat = Date.now(); save(); paint(); if (r.finished) { view.classList.add('just-finished'); setTimeout(() => view.classList.remove('just-finished'), 1800); } return; }
       const copy = e.target.closest('[data-copy]');
       if (copy) {
         const pre = copy.closest('.code')?.querySelector('pre');
@@ -76,7 +77,7 @@ export default function Reader({ id, js, kit, minutes = 60 }) {
     chs.forEach(ch => curIO.observe(ch));
     const ends = chs.map(ch => { const s = document.createElement('div'); s.dataset.end = ch.id.slice(3); s.style.height = '1px'; ch.appendChild(s); return s; });
     const endIO = new IntersectionObserver(es => {
-      for (const e of es) if (e.isIntersecting) { const cid = e.target.dataset.end; if (!r.read[cid]) { r.read[cid] = true; save(); paint(); logActivity('part'); } }
+      for (const e of es) if (e.isIntersecting) { const cid = e.target.dataset.end; if (!r.read[cid]) { r.read[cid] = true; save(); paint(); logActivity('part'); const li = lec.querySelector(`li[data-for="${cid}"]`); li?.classList.add('just'); setTimeout(() => li?.classList.remove('just'), 900); } }
     });
     ends.forEach(s => endIO.observe(s));
 

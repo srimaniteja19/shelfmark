@@ -5,6 +5,7 @@ import HashRedirect from '@/components/HashRedirect';
 import { CatalogProvider } from '@/components/Catalog';
 import { getCatalogData } from '@/lib/content';
 import OwnerLink from '@/components/OwnerLink';
+import Shortcuts from '@/components/Shortcuts';
 
 export default async function AppLayout({ children }) {
   const full = await getCatalogData();
@@ -30,9 +31,10 @@ export default async function AppLayout({ children }) {
         <Link href="/notes">My notes</Link>
         <OwnerLink href="/library/requests">Requests</OwnerLink>
       </nav>
-      <div className="foot-bot"><span>Shelfmark · {new Date().getFullYear()}</span><span>Press <kbd>/</kbd> to search every course</span></div>
+      <div className="foot-bot"><span>Shelfmark · {new Date().getFullYear()}</span><span>Press <kbd>/</kbd> to search · <kbd>?</kbd> for shortcuts</span></div>
     </footer>
     <Search />
+    <Shortcuts />
     <HashRedirect />
   </CatalogProvider>);
 }
