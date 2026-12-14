@@ -1,0 +1,236 @@
+<div class="cover-art" data-plate="cover" aria-label="Work items moving along a factory line of stations, with a person signing off at one station"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Module 9 explained how a coding agent works. This module is about working with one, and then about building systems where many agent runs happen without you starting each one. It starts at the terminal, moves through specs and tests (the two things that make agent-written code trustworthy), and ends with factories: shared pipelines that turn a stream of requests into shipped work, and the context systems that keep them informed.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Start and steer a terminal coding agent safely.</li>
+        <li>Write a spec an agent can implement without guessing.</li>
+        <li>Pose hard problems as goals and checks rather than step-by-step instructions.</li>
+        <li>Judge whether a test suite would catch an agent's plausible mistakes.</li>
+        <li>Describe the stations, gates and bottlenecks of an AI software factory.</li>
+        <li>Design a context system: what it stores, how agents query it, how it stays current.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>A coding agent in the terminal</td><td>Copilot CLI as a worked example</td></tr>
+        <tr><td>2</td><td>Spec-driven development</td><td>Decide what to build before the agent builds it</td></tr>
+        <tr><td>3</td><td>Hard, open-ended problems</td><td>Give goals and checks, not steps</td></tr>
+        <tr><td>4</td><td>Tests as a safety net</td><td>A test suite is only as good as the mistakes it catches</td></tr>
+        <tr><td>5</td><td>AI factories</td><td>One shared line for one kind of work</td></tr>
+        <tr><td>6</td><td>AI software factories, and Nightowl</td><td>Issues in, fixes out, people at the gates</td></tr>
+        <tr><td>7</td><td>Context systems</td><td>What the factory knows, and how it asks</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="A coding agent in the terminal" data-short="Part 1 · Copilot CLI">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Getting started with a terminal agent</h2>
+    <p>Coding agents that live in the terminal sit where developers already run builds, tests and git, which is exactly the environment an agent needs.</p>
+    <p class="orig">Original series: lesson 76, Getting Started with GitHub Copilot CLI</p></div></div></header>
+  <div class="col">
+    <p>GitHub Copilot CLI is one example among several (Claude Code, OpenAI's Codex CLI and Google's Gemini CLI work similarly). It entered public preview in September 2025 and became generally available to paid Copilot plans in February 2026. Getting started looks like this:</p>
+    <pre><code>npm install -g @github/copilot    # or Homebrew, WinGet, an install script
+cd my-project
+copilot                             # asks whether you trust this folder
+&gt; /login                            # sign in with your GitHub account
+&gt; The signup form accepts emails without an @. Fix the validation and add tests.</code></pre>
+    <p>From there it behaves like the agent in Module 9: it searches the code, reads files, proposes edits and commands, and asks for approval according to its permission settings. Slash commands manage the session (help, model choice, context, switching folders), and a non-interactive mode (<code>copilot -p "…"</code>) lets scripts and pipelines run it. Like most agents in this category, it supports MCP servers, skills, custom agents and hooks (Module 10), and compacts long sessions automatically (Module 9).</p>
+    <h3>Habits that pay off with any terminal agent</h3>
+    <ul>
+      <li><strong>Start from a clean git state</strong>, so every change the agent makes is a reviewable diff you can discard.</li>
+      <li><strong>Write down project knowledge once</strong> in the instruction file the agent reads (build commands, test commands, conventions), instead of repeating it in every prompt.</li>
+      <li><strong>Ask for a plan first</strong> on anything non-trivial, and correct it before code is written.</li>
+      <li><strong>Keep approvals meaningful</strong>: allow safe commands, read the rest (Module 10, Part 4).</li>
+      <li><strong>Review like a colleague's pull request.</strong> You are responsible for what you merge.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Spec-driven development" data-short="Part 2 · Specs">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Spec-driven development</h2>
+    <p>An agent fills every gap in a request with a guess. A spec moves those decisions to you, before any code exists.</p>
+    <p class="orig">Original series: lesson 77, Spec-Driven Development</p></div></div></header>
+  <div class="col">
+    <p>"Add an export button for order history" sounds complete until you list what it leaves open: which formats, which fields, how far back, what happens with 50,000 orders, who may export whose orders. An agent will answer every one of those questions, silently, in code. Some answers will be wrong, and you'll find out in review, or in production.</p>
+    <p><strong>Spec-driven development</strong> makes the questions explicit first. A typical flow, which tools such as GitHub's Spec Kit and Amazon's Kiro formalise:</p>
+    <ol>
+      <li><strong>Specify</strong>: what and why. Users, goals, scope, non-goals, acceptance criteria.</li>
+      <li><strong>Plan</strong>: how. Architecture, data, interfaces, constraints, risks.</li>
+      <li><strong>Break down</strong>: small, ordered, testable tasks.</li>
+      <li><strong>Implement</strong> task by task, checking each against the spec.</li>
+    </ol>
+    <p>The agent can help write the spec too: ask it to interview you, list open questions, or propose acceptance criteria. What matters is that a person decides the answers.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Close the gaps</b><span>Add spec sections</span></div><div class="pb" data-plate="spec"></div>
+    <figcaption class="pn">A one-line feature request and the decisions it leaves open. Each spec section answers some of them; whatever remains, the agent will decide for you.</figcaption></div></figure>
+  <div class="col">
+    <div class="keyidea">Acceptance criteria are the most valuable part of a spec: they become the tests (Part 4), and tests are how an agent knows it's done.</div>
+    <p>Keep specs alive: in the repository, next to the code, updated when decisions change. A stale spec misleads an agent as badly as no spec.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Hard, open-ended problems" data-short="Part 3 · Open problems">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Give your agent hard, open-ended problems</h2>
+    <p>Spelling out every step uses an agent as a typist. Its real strength is searching for a solution you haven't found yet.</p>
+    <p class="orig">Original series: lesson 78, Give Your Agent Hard, Open-Ended Problems</p></div></div></header>
+  <div class="col">
+    <p>Specs are for features where you know what you want. Some problems are different: "the nightly job got three times slower last month", "this page fails for a small fraction of users on mobile", "make the search results better". You don't know the steps; finding them is the work. Modern agents can stay with problems like these for a long time, forming hypotheses, instrumenting, measuring and trying again, as long as they have three things:</p>
+    <ul>
+      <li><strong>A clear goal</strong>, ideally a number: "p95 under 2 seconds", "no failures in this reproduction script", "nDCG@10 above 0.6 on the eval set".</li>
+      <li><strong>A way to check progress themselves</strong>: a benchmark, a reproduction, a test, an evaluation. Without it, the agent can only guess whether it is getting closer.</li>
+      <li><strong>Room to explore</strong>: permission to read widely, add logging, write throwaway scripts, try approaches that fail. A sandbox or branch makes this safe.</li>
+    </ul>
+    <p>Then step back. Ask for a written summary of what was tried, what worked and what didn't, and review the outcome rather than every step. Agents that are told the goal but not the method sometimes find solutions people missed, and sometimes "solve" the metric in a way that breaks the intent, such as deleting a slow feature to make the job faster. Constraints ("without removing functionality", "don't change the tests") belong in the goal.</p>
+    <table>
+      <thead><tr><th>Instead of</th><th>Try</th></tr></thead>
+      <tbody>
+        <tr><td>"Add an index on orders.customer_id"</td><td>"The order history page takes 4 seconds. Find out why and get it under 500 ms. Here's how to measure it."</td></tr>
+        <tr><td>"Change the regex on line 40"</td><td>"These 30 addresses should parse and these 10 shouldn't. Make the parser agree with the list."</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Tests as a safety net" data-short="Part 4 · Tests">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Tests as a safety net for agent-written code</h2>
+    <p>When code is written faster than people can read it, tests are what stands between a plausible change and a broken product.</p>
+    <p class="orig">Original series: lesson 79, Tests as a Safety Net for Agent-Written Code</p></div></div></header>
+  <div class="col">
+    <p>Agent mistakes look different from typical human ones. The code is tidy, well named and reasonable, and wrong in a subtle way: a rounding change, an off-by-one, a reordered condition, a validation quietly removed while "simplifying". Review catches some of these; tests catch them every time, if the tests check the right things.</p>
+    <p>How do you know whether your tests would catch such mistakes? <strong>Mutation testing</strong> answers that directly: make small deliberate changes to the code (mutants) and see whether any test fails. A mutant that survives is a mistake your suite would let through. Tools such as Stryker (JavaScript), PIT (Java) and mutmut (Python) automate it.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Would your tests catch it?</b><span>Toggle tests</span></div><div class="pb" data-plate="mutants"></div>
+    <figcaption class="pn">A shipping-cost function, a test suite you can switch on and off, and six plausible edits an agent might make. Every mutant is real code, and every test really runs against it in your browser.</figcaption></div></figure>
+  <div class="col">
+    <h3>Rules for agent-era test suites</h3>
+    <ul>
+      <li><strong>Test behaviour at the edges</strong>: boundaries, rounding, caps, invalid input, combinations of options. That's where the surviving mutants in the plate live.</li>
+      <li><strong>Write tests from the spec, not the code.</strong> Tests derived from an implementation copy its mistakes.</li>
+      <li><strong>Protect the tests from the agent.</strong> An agent asked to make tests pass may "fix" the test. Tell it not to edit tests, review test changes separately, or make test files read-only for the run.</li>
+      <li><strong>Run them in the loop.</strong> The agent should run the suite after every change (Module 9's feedback); CI should run it again before merge.</li>
+      <li><strong>Measure the suite</strong> with mutation testing or coverage of critical paths, not line coverage alone.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="AI factories" data-short="Part 5 · AI factories">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>AI factories</h2>
+    <p>One person with a good prompt helps one person. A factory captures how a team does a kind of work, so anyone can send it a request and get results of the same standard.</p>
+    <p class="orig">Original series: lesson 80, AI Factories</p></div></div></header>
+  <div class="col">
+    <p>In this course's sense, an <strong>AI factory</strong> is a shared system for one kind of work: product photos, contract reviews, support replies, documentation pages, bug fixes. It has:</p>
+    <ul>
+      <li><strong>One way in</strong>: a form, queue or issue tracker where requests arrive in a standard shape.</li>
+      <li><strong>Stations</strong>: model calls or agents, each with one narrow job (classify, draft, check, format), run in an order set by code. Narrow jobs are easier to prompt, test and improve than one giant prompt.</li>
+      <li><strong>A source of truth for "good"</strong>: rules, approved and rejected examples, style guides, design tokens. Every station reads from it.</li>
+      <li><strong>Gates</strong> where a person signs off, placed where taste, risk or accountability matter, not everywhere.</li>
+      <li><strong>One way out</strong>: a shared library, repository or channel where results land.</li>
+    </ul>
+    <p>The part that compounds is feedback. When a reviewer rejects an output, the reason becomes a new rule or example in the source of truth, and every future request benefits. A personal prompt improves only when its owner edits it; a factory improves every time anyone corrects it.</p>
+    <p>(The phrase "AI factory" is also used by chip makers for data centres that produce tokens at scale. Same metaphor, different layer.)</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="AI software factories, and Nightowl" data-short="Part 6 · Software factories">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>AI software factories, and Nightowl</h2>
+    <p>Apply the factory idea to code: problems arrive as issues, stations of agents turn them into fixes, and people approve what needs approving.</p>
+    <p class="orig">Original series: lessons 81 and 82, AI Software Factories; Nightowl: kirupa.com's AI Software Factory</p></div></div></header>
+  <div class="col">
+    <p>An <strong>AI software factory</strong> runs continuously in the background. Issues come from people, error reports, monitoring and audits. Agents triage them, investigate, propose patches, review each other's work and verify the result. Code and people decide what ships automatically, what waits for a human, and what is set aside.</p>
+    <h3>A real example: Nightowl</h3>
+    <p>Kirupa Chinnathambi, the author of the original series, runs one for kirupa.com, called Nightowl. As he describes it:</p>
+    <ul>
+      <li><strong>Intake.</strong> Issues reach GitHub from site audits, from a minimal error reporter on each page (it sends only error categories and code locations, no message text), and from questions the site's chatbot couldn't answer. A daily job, written in ordinary code rather than AI, decides which error groups deserve an issue: it checks repetition, confirms errors on the server, removes duplicates and enforces a daily cap.</li>
+      <li><strong>Stations.</strong> A scheduled job advances open issues every few minutes through five stages in fixed order: classification, analysis, implementation, review, and a design check against the site's design system. Each stage has a narrow role; the implementer proposes a patch but can't approve it, and the reviewer critiques but doesn't write fixes.</li>
+      <li><strong>Containment.</strong> The agents read a curated, read-only snapshot of the source through a handful of read-only tools. They can't run commands, write files or reach the network. A separate gate checks each stage's output before the next begins.</li>
+      <li><strong>Shipping.</strong> Low-risk fixes such as broken images and typos deploy automatically. Changes involving design or taste become pull requests that wait for his approval, and his comments send them back for revision. Issues the agents can't resolve are held for a person.</li>
+    </ul>
+    <p>Notice the shape: most of the safety comes from structure (narrow roles, read-only access, code-based gates, risk-based routing), not from trusting the model.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Where's the bottleneck?</b><span>Simulated · 30 days</span></div><div class="pb" data-plate="factory"></div>
+    <figcaption class="pn">A simplified factory: issues arrive daily; agents resolve some; resolved issues either ship automatically (low risk) or wait in a queue for a person with limited review time.</figcaption></div></figure>
+  <div class="col">
+    <p>The plate shows the factory's usual limit: not the agents, but the people at the gates. If agents produce more reviewable changes than people can review, the queue grows without end. The levers are to classify more work as safely auto-shippable (with tests and checks that justify it), to make reviews faster (smaller changes, better summaries, design checks done by a station first), or to accept fewer issues.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Context systems" data-short="Part 7 · Context systems">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Context systems, and building your own</h2>
+    <p>Every station needs company knowledge. Pasting all of it into every prompt doesn't scale; a context system lets an agent ask for exactly what it needs.</p>
+    <p class="orig">Original series: lessons 83 and 84, Context Systems; Building Your Own Context System</p></div></div></header>
+  <div class="col">
+    <p>A <strong>context system</strong> is an organised, shared, current store of what a factory knows, which agents query with precise questions and get small answers. Module 9's context engineering applied at the level of a whole organisation. Its parts:</p>
+    <ul>
+      <li><strong>One home per fact.</strong> Each piece of knowledge (a convention, a component, a policy, a design token) lives in exactly one place, with a stable id and a fingerprint (a hash or version) that changes when it does.</li>
+      <li><strong>A catalogue.</strong> Short summaries of every item, so an agent can find the right one without reading them all, plus full-text or vector search inside them (Module 7).</li>
+      <li><strong>Dependency links.</strong> Which items use which, so a change can find everything it affects ("what uses this colour token?").</li>
+      <li><strong>Rules and examples.</strong> Style guides, approved and rejected examples, design tokens: the source of truth from Part 5.</li>
+      <li><strong>A keeper.</strong> An automatic process that updates the catalogue whenever the source changes. A stale catalogue is worse than none, because agents trust it. Live data (orders, metrics) isn't copied in at all; it's queried through tools.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Ask, don't dump</b><span>Pick a task</span></div><div class="pb" data-plate="context"></div>
+    <figcaption class="pn">A small context system for a website. The agent looks up items by id, follows dependency links, and checks fingerprints against the source. Sizes are illustrative.</figcaption></div></figure>
+  <div class="col">
+    <h3>Building your own, in order</h3>
+    <ol>
+      <li><strong>Write down the knowledge that already exists in heads</strong>: conventions, decisions and their reasons, "we tried that, it broke X". Module 18 calls this tribal knowledge.</li>
+      <li><strong>Give each item an id and a one-line summary</strong>, and keep them in files in the repository, versioned like code.</li>
+      <li><strong>Expose them through tools</strong>: list, get by id, search, and "what depends on this?" An MCP server (Module 10) is a natural fit.</li>
+      <li><strong>Automate freshness</strong>: regenerate summaries and links when files change (Module 8's index freshness), and fail loudly when fingerprints don't match.</li>
+      <li><strong>Close the loop</strong>: when a reviewer corrects an agent, update the item that was missing or wrong.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. First session.</strong> You're about to let a terminal agent refactor a module. What do you do before typing the request?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Commit or stash so the working tree is clean; make sure the agent's instruction file lists the build and test commands; check its permission settings; and plan to ask for a plan before edits.</p></details></div>
+    <div class="ex"><p><strong>2. Spec gap.</strong> "Let users delete their account." Name three decisions an agent would otherwise make for you.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Examples: hard delete or soft delete with a grace period; what happens to their orders, posts or shared files; confirmation and re-authentication; legal retention requirements; whether deletion is reversible.</p></details></div>
+    <div class="ex"><p><strong>3. Goal, not steps.</strong> Rewrite "Add caching to the product API" as an open-ended problem.</p>
+      <details class="sol"><summary>Show the solution</summary><p>"Product API p95 latency is 900 ms under the load test in scripts/load.js. Get it under 200 ms without serving prices more than 60 seconds stale. Report what you tried."</p></details></div>
+    <div class="ex"><p><strong>4. Surviving mutant.</strong> A mutant that changes <code>&lt;=</code> to <code>&lt;</code> in an age check survives your suite. What does that tell you?</p>
+      <details class="sol"><summary>Show the solution</summary><p>No test checks the exact boundary age. Add tests for the boundary value and one either side.</p></details></div>
+    <div class="ex"><p><strong>5. Factory queue.</strong> Agents produce 20 reviewable pull requests a day; one person can review 8. What are your options?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Move more low-risk categories to auto-ship with stronger automated checks; make PRs smaller and better summarised so reviews are faster; add reviewers; or reduce intake to the most valuable issues. Otherwise the queue grows by 12 a day.</p></details></div>
+    <div class="ex"><p><strong>6. Stale context.</strong> Your context system says the primary colour is blue; the design system changed it to green last week. What failed, and what's the fix?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The keeper: nothing updated the catalogue when the source changed. Regenerate on every change to the source and check fingerprints at query time, so mismatches are detected instead of trusted.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="76">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/github_copilot_cli.htm" target="_blank" rel="noopener">Getting Started with GitHub Copilot CLI</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/spec_driven_development.htm" target="_blank" rel="noopener">Spec-Driven Development</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/giving_agents_open_ended_problems.htm" target="_blank" rel="noopener">Give Your Agent Hard, Open-Ended Problems</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/tests_for_agent_code.htm" target="_blank" rel="noopener">Tests as a Safety Net for Agent-Written Code</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/ai_factories.htm" target="_blank" rel="noopener">AI Factories</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/ai_software_factories.htm" target="_blank" rel="noopener">AI Software Factories</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/nightowl.htm" target="_blank" rel="noopener">Nightowl: kirupa.com's AI Software Factory</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/context_systems.htm" target="_blank" rel="noopener">Context Systems: How an AI Factory Knows What It Needs</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/building_your_own_context_system.htm" target="_blank" rel="noopener">Building Your Own Context System</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>GitHub, Copilot CLI documentation and the Spec Kit repository.</li>
+      <li>Anthropic, <em>Claude Code: Best Practices for Agentic Coding</em> (2025).</li>
+      <li>Yue Jia and Mark Harman, <em>An Analysis and Survey of the Development of Mutation Testing</em> (2011).</li>
+      <li>Kent Beck, <em>Test-Driven Development: By Example</em> (2002).</li>
+      <li>Kirupa Chinnathambi's Nightowl lesson (linked above) for the full account of his factory.</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 11 done.</h2><p>Mark it finished, then go on to Module 12 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

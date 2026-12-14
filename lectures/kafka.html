@@ -1,0 +1,337 @@
+<div class="cover-art" data-plate="cover" aria-label="The same messages in a RabbitMQ queue, where they are deleted once read, and in a Kafka log, where they stay and each consumer group keeps its own offset"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Lecture overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Kafka and RabbitMQ both put a buffer between services, so they look interchangeable. They aren't. RabbitMQ is a broker: messages flow through it and are deleted once handled. Kafka is a log: messages live in it, and every reader keeps its own place. Almost every other difference follows from that one.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">The opening question</h3>
+      <p>Your order service needs to tell the inventory service, the email service and the analytics pipeline about each new order. A teammate says "just put Kafka in". Another says "RabbitMQ is simpler". Both are partly right. By the end of this lecture you should be able to say which one fits, why, and what you would still have to build yourself either way.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain what any message queue buys you over a direct call, and what it costs.</li>
+        <li>Describe RabbitMQ's model: exchanges, bindings, queues, acknowledgements and dead lettering.</li>
+        <li>Describe Kafka's model: topics, partitions, offsets, retention and consumer groups.</li>
+        <li>Choose between global ordering with one consumer and per-key ordering with parallelism.</li>
+        <li>Explain why the two systems differ in throughput and latency, without trusting any single benchmark.</li>
+        <li>Pick a delivery guarantee, and say exactly where Kafka's exactly-once stops.</li>
+        <li>Handle failed messages in each, and estimate the operations work.</li>
+        <li>Make the choice in an interview, including "use both".</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">Seven plates let you flood a service, route messages through exchanges, rewind offsets, shuffle partitions and crash consumers mid-message. They are simplified simulations with made-up timings; the behaviour they show is how the real systems work.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Why a queue</td><td>A buffer absorbs spikes and outages a direct call can't</td></tr>
+        <tr><td>2</td><td>RabbitMQ</td><td>A smart broker routes, tracks and deletes</td></tr>
+        <tr><td>3</td><td>Kafka</td><td>A distributed log; consumers keep their own offsets</td></tr>
+        <tr><td>4</td><td>Flow through vs live in</td><td>The one difference that drives the rest</td></tr>
+        <tr><td>5</td><td>Ordering</td><td>One queue, one consumer, or one partition per key</td></tr>
+        <tr><td>6</td><td>Throughput and latency</td><td>Per-message bookkeeping vs sequential appends in batches</td></tr>
+        <tr><td>7</td><td>Delivery guarantees</td><td>At least once, and why exactly-once is narrower than it sounds</td></tr>
+        <tr><td>8</td><td>When messages fail</td><td>Dead letter queues: built in, or built by you</td></tr>
+        <tr><td>9</td><td>Running them</td><td>Operations, managed services, and the blurring line</td></tr>
+        <tr><td>10</td><td>Choosing</td><td>Task queue, event stream, or both</td></tr>
+      </tbody>
+    </table>
+    <p>This lecture builds on <a href="#events">SD 2: Event-driven architecture</a>, which covers events, idempotent consumers and the outbox in depth. Here the focus is the two most common brokers and how they differ.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Why put a queue in the middle" data-short="Part 1 · Why a queue">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Why put a queue in the middle</h2>
+    <p>The simplest way for one service to talk to another is to call it and wait. That works until the other service is slow, down, or flooded.</p></div></div></header>
+  <div class="col">
+    <p>The order service makes an HTTP request to the inventory service, waits for the answer and moves on. Now imagine a flash sale. Orders arrive at five times the usual rate; the inventory service can't keep up; requests queue inside it, time out, and the order service has nowhere to put the work it can't hand off. It drops orders or returns errors to customers.</p>
+    <p>A message queue changes the shape of the conversation. The order service drops a message into the queue and returns immediately. The inventory service takes messages when it's ready. If it's slow, messages accumulate. If it's down for ten minutes, they wait. The spike becomes a backlog that drains at whatever rate the consumer can sustain.</p>
+    <ul>
+      <li><strong>Producers</strong> write messages. <strong>Consumers</strong> read them. A <strong>broker</strong> sits in between and stores them.</li>
+      <li>The producer no longer needs the consumer to be up, fast, or even to exist yet.</li>
+      <li>You pay for it with latency (the work happens later), a new system to run, and new failure modes: duplicates, ordering, and messages that can never succeed.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Absorb a flash sale</b><span>Push the spike</span></div><div class="pb" data-plate="buffer"></div>
+    <figcaption class="pn">One minute of orders. The inventory service can handle 100 a second. With a direct call, anything above that fails; with a queue, it waits and drains.</figcaption></div></figure>
+  <div class="col">
+    <p>Both Kafka and RabbitMQ give you this decoupling. How they do it under the hood is different, and that is what should decide between them.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="RabbitMQ: a smart broker" data-short="Part 2 · RabbitMQ">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>RabbitMQ: a smart broker</h2>
+    <p>A producer sends a message to the broker. Routing rules decide which queue it lands in. A consumer takes it, does the work, acknowledges it, and the broker deletes it.</p></div></div></header>
+  <div class="col">
+    <p>If you've used a queue data structure, RabbitMQ's model feels familiar. The broker does most of the bookkeeping:</p>
+    <ul>
+      <li><strong>Exchanges</strong> receive every published message. Producers never write to a queue directly; they publish to an exchange with a <em>routing key</em> such as <code>order.placed.eu</code>.</li>
+      <li><strong>Bindings</strong> connect exchanges to queues with a rule. A <em>direct</em> exchange matches the key exactly, a <em>topic</em> exchange matches patterns (<code>*</code> is one word, <code>#</code> is zero or more), and a <em>fanout</em> exchange copies to every bound queue.</li>
+      <li><strong>Queues</strong> hold messages until a consumer takes them. Several consumers on one queue are <em>competing consumers</em>: each message goes to one of them.</li>
+      <li><strong>Acknowledgements</strong>: the broker tracks every message it has handed out. On an ack, it deletes the message. If the consumer's connection dies first, the message goes back on the queue for someone else.</li>
+      <li><strong>Prefetch</strong> limits how many unacknowledged messages one consumer may hold, so a slow worker doesn't hoard the queue.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Route through exchanges</b><span>Pick a type and a key</span></div><div class="pb" data-plate="routing"></div>
+    <figcaption class="pn">One exchange bound to four queues. Change the exchange type or the routing key and see which queues receive a copy. The routing logic lives in the broker; consumers just read their queue.</figcaption></div></figure>
+  <div class="col">
+    <pre data-lang="python">import json, pika
+
+conn = pika.BlockingConnection(pika.ConnectionParameters("localhost"))
+ch = conn.channel()
+ch.exchange_declare("orders", exchange_type="topic", durable=True)
+ch.queue_declare("email-jobs", durable=True, arguments={
+    "x-queue-type": "quorum",            # replicated, the modern default
+    "x-dead-letter-exchange": "orders-dlx",
+    "x-delivery-limit": 5,               # after 5 deliveries, dead-letter it
+})
+ch.queue_bind("email-jobs", "orders", routing_key="order.placed.*")
+
+# producer
+ch.basic_publish("orders", "order.placed.eu", json.dumps(order),
+                 pika.BasicProperties(delivery_mode=2))   # persistent
+
+# consumer
+def handle(ch, method, props, body):
+    try:
+        send_confirmation_email(json.loads(body))
+        ch.basic_ack(method.delivery_tag)
+    except Exception:
+        ch.basic_nack(method.delivery_tag, requeue=True)
+
+ch.basic_qos(prefetch_count=10)
+ch.basic_consume("email-jobs", handle)
+ch.start_consuming()</pre>
+    <p>From the consumer's side this is simple: subscribe to a queue, process, acknowledge. Where messages came from and where else they went is the broker's problem. That model maps directly onto <strong>task-oriented work</strong>: send this email, charge this card, resize this image. A unit of work goes in, something does it, and it's gone.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Kafka: a distributed log" data-short="Part 3 · Kafka">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Kafka: a distributed log</h2>
+    <p>A producer appends a message to the end of a topic. Reading doesn't remove it. Each consumer remembers how far it has read, its offset, and can rewind.</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Topics</strong> are named logs, such as <code>orders</code>. Messages are appended in order and never edited.</li>
+      <li><strong>Partitions</strong> split a topic into several logs spread across brokers. That is how Kafka scales: more partitions, more machines, more parallel readers.</li>
+      <li><strong>Offsets</strong> number each message within a partition: 0, 1, 2… A consumer that has processed message 500 commits offset 501, "next, read 501". After a crash it resumes from its last committed offset.</li>
+      <li><strong>Retention</strong> decides how long messages stay: hours, days, weeks, a size limit, or forever. <em>Compacted</em> topics keep only the latest message for each key.</li>
+      <li><strong>Consumer groups</strong>: consumers sharing a group ID split the partitions between them, so each partition is read by exactly one member of the group. Different groups are completely independent; each has its own offsets.</li>
+    </ul>
+    <pre data-lang="python">import json
+from confluent_kafka import Producer, Consumer
+
+p = Producer({"bootstrap.servers": "localhost:9092",
+              "acks": "all", "enable.idempotence": True})
+p.produce("orders", key=str(order["customer_id"]), value=json.dumps(order))
+p.flush()
+
+c = Consumer({"bootstrap.servers": "localhost:9092", "group.id": "billing",
+              "enable.auto.commit": False, "auto.offset.reset": "earliest"})
+c.subscribe(["orders"])
+while True:
+    msg = c.poll(1.0)
+    if msg is None or msg.error():
+        continue
+    bill_customer(json.loads(msg.value()))
+    c.commit(message=msg)      # "I'm done up to here"</pre>
+    <p>Kafka does track each group's committed offsets for you, but the consumer drives: it decides what to read, when to commit, and where to restart. Need to reprocess the last hour after fixing a bug? Stop the group and move its offsets back:</p>
+    <pre data-lang="text">kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+  --group billing --topic orders \
+  --reset-offsets --to-datetime 2026-12-13T09:00:00.000 --execute</pre>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Queue vs log</b><span>Publish, consume, rewind, add a reader</span></div><div class="pb" data-plate="models"></div>
+    <figcaption class="pn">The same orders in a RabbitMQ queue and a Kafka topic. Consume from both, then rewind Billing, or add a new Analytics service six months later.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Flow through vs live in" data-short="Part 4 · Flow vs live">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Flow through vs live in</h2>
+    <p>RabbitMQ is a smart broker with simple consumers. Kafka is a simple broker with smart consumers. Messages flow through RabbitMQ; they live in Kafka.</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th></th><th>RabbitMQ (classic and quorum queues)</th><th>Kafka</th></tr></thead>
+      <tbody>
+        <tr><td>Core structure</td><td>Queues the broker routes into</td><td>Append-only, partitioned log</td></tr>
+        <tr><td>After a message is handled</td><td>Deleted</td><td>Kept until retention expires</td></tr>
+        <tr><td>Who tracks progress</td><td>The broker, per message</td><td>The consumer group, one offset per partition</td></tr>
+        <tr><td>Routing</td><td>Rich, in the broker</td><td>By topic and partition key; filtering is the consumer's job</td></tr>
+        <tr><td>Several independent readers</td><td>One queue each, a copy per queue</td><td>Any number of groups on one log</td></tr>
+        <tr><td>Replay</td><td>No: once acknowledged, it's gone</td><td>Yes: move the offset</td></tr>
+        <tr><td>Natural fit</td><td>Task queues, background jobs</td><td>Event streams, history, many readers</td></tr>
+      </tbody>
+    </table>
+    <p>Because messages persist in Kafka, many systems can read the same stream on their own schedule. Analytics reads the same order events as real-time notifications. A fraud model replays last month to test a new rule. A service written next year can read the whole history from day one and backfill its own database.</p>
+    <p>RabbitMQ can give several services the same message, with a fanout exchange and a queue each, but each copy is consumed and deleted. A service added next year sees only messages published after its queue existed.</p>
+    <div class="keyidea">Ask what should happen to a message after it's handled. If the answer is "nothing, the work is done", you want a queue. If the answer is "other systems, now or later, may want it too", you want a log.</div>
+    <p>Many teams run both: Kafka as the durable event stream several systems read, RabbitMQ as the task queue for the work those events trigger. An <code>OrderPlaced</code> event lives in Kafka; a small service reads it and enqueues a "send confirmation email" job in RabbitMQ, where a pool of email workers picks it up.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Ordering" data-short="Part 5 · Ordering">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Ordering</h2>
+    <p>Both systems keep order, in different places. RabbitMQ: one queue with one consumer. Kafka: within a partition, and you choose the partition with a key.</p></div></div></header>
+  <div class="col">
+    <p><strong>RabbitMQ</strong> queues are first in, first out. With a single consumer, you process messages in the order they were published. Add competing consumers and they process in parallel, so message 2 can finish before message 1. Redeliveries also break order: a message that was rejected and requeued comes back after others have moved on. You trade order for throughput. (RabbitMQ's <em>single active consumer</em> option keeps several consumers attached for failover while only one receives messages at a time.)</p>
+    <p><strong>Kafka</strong> guarantees order only within a partition. The producer's key picks the partition, by hashing: every message keyed <code>customer-12345</code> lands in the same partition and is read in order by the one group member that owns it. Customer 67890's orders may sit in another partition, read in parallel by another member. Each customer's history stays in sequence; there is no order across customers.</p>
+    <ul>
+      <li>Parallelism within a group is capped by the partition count. A topic with 6 partitions keeps at most 6 consumers in one group busy; a seventh sits idle.</li>
+      <li>Adding partitions later changes which partition a key hashes to, so new messages for a key can land somewhere else from old ones. Pick a partition count with room to grow.</li>
+      <li>A very busy key (one huge customer) makes one hot partition. Order for that key forces it through one consumer.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Keep each customer in order</b><span>Choose the model and consumers</span></div><div class="pb" data-plate="ordering"></div>
+    <figcaption class="pn">Twelve updates for three customers. Each customer's events must apply in order (created, paid, shipped, delivered). A mark shows each event applied out of order.</figcaption></div></figure>
+  <div class="col">
+    <p>The trade-off: RabbitMQ gives you global order if one consumer can keep up. Kafka gives you per-entity order with parallelism. Most systems need per-entity order (this customer's events, this account's transactions), which is why the partition key is one of the most important decisions in a Kafka design.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Throughput and latency" data-short="Part 6 · Throughput and latency">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Throughput and latency</h2>
+    <p>RabbitMQ does work per message: routing, tracking, acknowledging. Kafka appends to sequential files and lets consumers read in batches. That difference in work, not any benchmark number, is what to remember.</p></div></div></header>
+  <div class="col">
+    <p>Figures you'll often hear: RabbitMQ at thousands to tens of thousands of messages per second per queue, with single-digit millisecond latency at moderate load; Kafka at hundreds of thousands to millions per second per cluster, with latency of a few to tens of milliseconds. Treat these as rough orders of magnitude only. Real numbers depend on message size, persistence and replication settings, acknowledgement mode, batching, hardware and how many queues or partitions you spread the load over. Published benchmarks disagree by large factors, often because they tune one system and not the other.</p>
+    <p>The structural reasons are solid:</p>
+    <ul>
+      <li><strong>RabbitMQ pushes</strong> each message to a consumer as soon as it can, which gives low latency when load is light. But for every message it routes, records the delivery, waits for the ack and deletes. That per-message overhead adds up, so as load rises a single queue saturates and latency climbs.</li>
+      <li><strong>Kafka</strong> producers batch messages, brokers append them to the end of a file (sequential disk writes are fast, and the operating system's page cache does much of the work), and consumers pull batches. Batching adds a small delay at low load, but the broker does very little per message, so latency stays flat as volume grows, and you scale out by adding partitions and brokers.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Where latency comes from</b><span>Raise the load</span></div><div class="pb" data-plate="latency"></div>
+    <figcaption class="pn">A toy queueing model, not a benchmark: one RabbitMQ queue that pays a fixed cost per message, and a Kafka topic with 12 partitions that pays a batching delay but little per message. The shapes are the point; the numbers are illustrative.</figcaption></div></figure>
+  <div class="col">
+    <p>In practice: if you need a few thousand jobs a second with the lowest latency, RabbitMQ is comfortable. If you need sustained hundreds of thousands of events a second, or expect to grow there, Kafka's design was made for it.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Delivery guarantees" data-short="Part 7 · Delivery guarantees">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Delivery guarantees</h2>
+    <p>When a consumer fails partway through a message, the broker can either forget the message or deliver it again. Pick which, then design for it.</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>At most once</strong>: acknowledge (or commit the offset) before processing. A crash mid-message loses it. Fast, and fine for metrics you can afford to drop.</li>
+      <li><strong>At least once</strong>: process, then acknowledge. A crash after processing but before the ack means the message is delivered again, and processed twice. No data loss; duplicates instead. Both RabbitMQ and Kafka support it, and it's what most systems use.</li>
+      <li><strong>Exactly once</strong>: each message affects the result exactly once. Kafka supports this, but more narrowly than the name suggests.</li>
+    </ul>
+    <h3>Where Kafka's exactly-once stops</h3>
+    <p>Kafka's exactly-once semantics combine idempotent producers (the broker discards a producer's retried duplicates) with transactions that commit output messages and input offsets atomically. That covers <em>read from Kafka, process, write to Kafka</em> within one cluster, which is what Kafka Streams uses. The moment your consumer writes to a database, calls a payment API or sends an email, that side effect is outside the transaction, and you are back to at least once.</p>
+    <div class="keyidea">Don't choose Kafka for "exactly once". Almost every real consumer touches something outside Kafka, so almost every real consumer must be idempotent: processing the same message twice has the same effect as once.</div>
+    <p>The usual way: record each message ID you've handled in the same database transaction as the work, and skip IDs you've seen. (<a href="#events">SD 2</a> covers idempotent consumers in Part 7 and the transactional outbox, which solves the matching problem on the producer side, in Part 9.)</p>
+    <pre data-lang="python">with db.transaction() as tx:
+    seen = tx.execute(
+        "INSERT INTO processed_messages (id) VALUES (%s) ON CONFLICT DO NOTHING",
+        [msg_id]).rowcount == 0
+    if not seen:
+        tx.execute("UPDATE accounts SET balance = balance - %s WHERE id = %s",
+                   [amount, account_id])
+ack()    # after the commit: a crash before this just replays a no-op</pre>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Crash mid-message</b><span>Pick when to acknowledge</span></div><div class="pb" data-plate="delivery"></div>
+    <figcaption class="pn">1,000 payment messages; each time, the consumer crashes at a random point with the chance you set. Count lost and doubled payments for each acknowledgement strategy.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="When messages fail" data-short="Part 8 · Failed messages">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>When messages fail</h2>
+    <p>Some messages can never succeed: malformed data, a deleted customer, a bug. Retrying them forever blocks or burns resources. Both systems need a place to park them.</p></div></div></header>
+  <div class="col">
+    <h3>RabbitMQ: built in</h3>
+    <p>A queue can name a <strong>dead letter exchange</strong>. A message is dead-lettered when a consumer rejects it without requeueing, when its time-to-live expires, when the queue overflows its length limit, or, for quorum queues, when it has been delivered too many times. Since RabbitMQ 4.0, quorum queues have a default delivery limit of 20. One caution: if no dead letter exchange is configured, a message that hits the limit is <em>dropped</em>. Configure dead lettering, usually with a policy, for any queue that matters.</p>
+    <h3>Kafka: yours to build</h3>
+    <p>A Kafka consumer reads a partition in order, so one bad message at offset 812 blocks everything behind it in that partition. Kafka itself has no dead letter queue. The common pattern:</p>
+    <ol>
+      <li>Catch the failure. Retry a few times in the consumer for transient errors.</li>
+      <li>Still failing: publish the message (with the error) to a retry topic, such as <code>orders.retry.1m</code>, read by a consumer that waits before trying again; then to a dead letter topic, <code>orders.dlt</code>.</li>
+      <li>Commit the original offset so the partition moves on.</li>
+      <li>Alert on the dead letter topic, fix, and replay it.</li>
+    </ol>
+    <p>Frameworks such as Spring for Apache Kafka, and Kafka Connect for sink connectors, provide this, but it is something you configure and own. Note that sending a message to a retry topic gives up its order relative to the rest of its partition.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Running them" data-short="Part 9 · Operations">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Running them</h2>
+    <p>RabbitMQ is easier to run. Kafka has more moving parts. Managed services shift that balance, and both projects have been borrowing each other's ideas.</p></div></div></header>
+  <div class="col">
+    <h3>RabbitMQ</h3>
+    <p>A single server package, straightforward clustering, and a built-in management UI that shows every queue, its depth and its consumers. A small team running a few queues can learn it quickly. For high availability, use <strong>quorum queues</strong>, replicated with the Raft consensus algorithm; the older mirrored classic queues were removed in RabbitMQ 4.0.</p>
+    <h3>Kafka</h3>
+    <p>Kafka used to need a separate ZooKeeper cluster for coordination. Since Kafka 4.0 (2025), ZooKeeper is gone and Kafka runs in <strong>KRaft</strong> mode, managing its own metadata with a Raft-based controller quorum. That removed one system, but you still manage partition counts, replication and rebalancing, broker failures, retention and disk usage, consumer group lag, and topic configuration. There is a lot more to learn and more that can go wrong.</p>
+    <h3>Managed services</h3>
+    <table>
+      <thead><tr><th>Kafka</th><th>RabbitMQ</th></tr></thead>
+      <tbody>
+        <tr><td>Confluent Cloud, Amazon MSK, Aiven; Azure Event Hubs offers a Kafka-compatible endpoint</td><td>Amazon MQ for RabbitMQ, CloudAMQP</td></tr>
+      </tbody>
+    </table>
+    <p>If you choose Kafka without dedicated infrastructure people, strongly consider a managed service.</p>
+    <h3>The line is blurring</h3>
+    <ul>
+      <li><strong>RabbitMQ streams</strong> (since 3.9, 2021) are an append-only, replicated log inside RabbitMQ: consumers read from any offset and messages aren't deleted when read.</li>
+      <li><strong>Kafka share groups</strong> ("Queues for Kafka", KIP-932), production-ready since Kafka 4.2 in early 2026, let many consumers share a partition with per-message acknowledgement and delivery counts, which is queue-style consumption. The cost is per-partition ordering.</li>
+    </ul>
+    <p>These narrow the gap but don't erase it. The core design, a router of tasks versus a durable log, still shapes what each does best and what its tooling and community assume.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="Choosing" data-short="Part 10 · Choosing">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>Choosing</h2>
+    <p>A well-defined task queue fits RabbitMQ. A stream that many systems read, replay and keep fits Kafka. Often the answer is both.</p></div></div></header>
+  <div class="col">
+    <h3>Choose RabbitMQ when</h3>
+    <ul>
+      <li>The work is tasks and background jobs: send emails, process payments, resize images. Work goes in, gets done, disappears.</li>
+      <li>You want the broker to route by content or pattern, with priorities, TTLs and dead lettering out of the box.</li>
+      <li>You want low latency at moderate scale.</li>
+      <li>You want something simple to run and reason about.</li>
+    </ul>
+    <p>Instagram's early backend has been described as running photo processing and other background jobs through Celery workers backed by RabbitMQ, and Reddit's open-sourced code used RabbitMQ for its job queues, such as processing votes and comments. Both are classic task-queue uses; treat them as historical reports, not current architecture.</p>
+    <h3>Choose Kafka when</h3>
+    <ul>
+      <li>Several systems read the same events independently: analytics, fraud detection, billing, audit.</li>
+      <li>You need replay: reprocess history to fix a bug, test a model or rebuild a service's state.</li>
+      <li>You have, or expect, very high sustained volume.</li>
+      <li>You need a durable record of what happened.</li>
+    </ul>
+    <p>LinkedIn created Kafka and has written extensively about running it at enormous scale. Netflix and Uber have both described Kafka as central to their real-time data platforms. These are systems where every event must be kept, replayable, and read by many services.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · Which one fits?</b><span>Tick what's true of your system</span></div><div class="pb" data-plate="decide"></div>
+    <figcaption class="pn">A rough guide, not a rule. It weights the questions that decide most real choices.</figcaption></div></figure>
+  <div class="col">
+    <h3>In an interview</h3>
+    <div class="keyidea">"Order events go to a Kafka topic keyed by customer ID, so each customer's events stay in order and billing, analytics and fraud each read them in their own consumer group. Consumers are idempotent because delivery is at least once. For the work those events trigger, like confirmation emails, a small service enqueues jobs in RabbitMQ, where competing workers process them with retries and a dead letter queue."</div>
+    <p>Then say what you'd watch: Kafka consumer lag and RabbitMQ queue depth, the size of each dead letter queue, and end-to-end latency from event to effect.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Which one?</strong> (a) Generate PDF invoices after each order. (b) Feed every page view to a recommendation model, a dashboard and a data warehouse. (c) Recompute last week's loyalty points after fixing a bug.</p>
+      <details class="sol"><summary>Show the solution</summary><p>(a) RabbitMQ: a task queue with competing workers. (b) Kafka: three independent consumer groups on one topic. (c) Kafka: reset the consumer group's offsets to last week and reprocess, with an idempotent or rebuild-from-scratch consumer. RabbitMQ deleted those messages long ago.</p></details></div>
+    <div class="ex"><p><strong>2. Partition count.</strong> A topic has 4 partitions and its consumer group has 6 members. How many are busy? What happens if you raise the partitions to 8?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Four are busy, two idle: each partition goes to one member of the group. With 8 partitions, all 6 get work (some members take two). But keys now hash over 8 partitions, so new events for a customer can land in a different partition from their older ones; per-key order across the change isn't guaranteed unless you drain first or partition by a stable scheme.</p></details></div>
+    <div class="ex"><p><strong>3. Routing keys.</strong> A topic exchange has bindings <code>order.*.eu</code> and <code>order.#</code>. Which receive <code>order.placed.eu</code>? <code>order.refund.issued.us</code>? <code>order</code>?</p>
+      <details class="sol"><summary>Show the solution</summary><p><code>order.placed.eu</code>: both. <code>order.refund.issued.us</code>: only <code>order.#</code> (<code>*</code> matches exactly one word). <code>order</code>: only <code>order.#</code>, because <code>#</code> matches zero or more words.</p></details></div>
+    <div class="ex"><p><strong>4. Exactly once?</strong> A consumer reads payments from Kafka, writes them to Postgres, and commits offsets in a Kafka transaction. Is it exactly-once?</p>
+      <details class="sol"><summary>Show the solution</summary><p>No. The Postgres write isn't part of the Kafka transaction. A crash after the insert but before the commit replays the message. Make the insert idempotent (a unique message ID), or store the offset in Postgres in the same database transaction and seek to it on start.</p></details></div>
+    <div class="ex"><p><strong>5. The silent drop.</strong> After upgrading to RabbitMQ 4, some rarely failing messages vanish. Nothing is in any dead letter queue. Why?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Quorum queues now have a default delivery limit of 20. Messages redelivered that many times are dead-lettered, or dropped if no dead letter exchange is configured. Configure dead lettering with a policy, and find out why consumers keep rejecting those messages.</p></details></div>
+    <div class="ex"><p><strong>6. Poison in a partition.</strong> One malformed message stops a Kafka consumer at offset 812, and lag grows. What do you do now, and what do you build?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Now: publish that message to a dead letter topic (or note it), and commit past 812 so the partition moves on. Build: bounded in-consumer retries, retry topics with delays, a dead letter topic with alerting, and a replay tool. Also validate messages with a schema at the producer.</p></details></div>
+
+    <h3>Further reading</h3>
+    <ul>
+      <li>Jay Kreps, <em>The Log: What every software engineer should know about real-time data's unifying abstraction</em> (2013).</li>
+      <li>Apache Kafka documentation: design, KRaft, and the 4.2 release notes on Queues for Kafka (KIP-932).</li>
+      <li>RabbitMQ documentation: AMQP 0-9-1 concepts, quorum queues, dead letter exchanges, streams.</li>
+      <li>Martin Kleppmann, <em>Designing Data-Intensive Applications</em>, chapter 11, "Stream Processing": message brokers vs log-based brokers.</li>
+      <li>Confluent, <em>Exactly-once semantics are possible: here's how Kafka does it</em> (2017).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>That's the whole book.</h2><p>Mark it finished to shelve it with a ribbon, or go back to the library.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#system-design">Back to the System Design shelf</a></div>
+  </div><div class="ft"></div></div>
+</section>

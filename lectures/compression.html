@@ -1,0 +1,726 @@
+<div class="cover-art squeeze" data-plate="squeeze" aria-label="A run of ten letter A collapsing into the code 10A"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Lecture overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Compression doesn't shrink information. It finds a shorter way to describe the same information, and it only works when the data has patterns to exploit. Everything in this lecture follows from that one idea.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">The opening puzzle</h3>
+      <p>Take a 10 MB text file and zip it. A few seconds later you have a 2 MB archive, an 80% reduction. Unzip it and every byte comes back exactly where it was. That leaves two questions, and the rest of the lecture answers them:</p>
+      <ol>
+        <li>How did 10 MB of information fit into 2 MB without losing anything?</li>
+        <li>If that works, why not zip the zip, and the zip of the zip, until a whole movie fits in a few bytes?</li>
+      </ol>
+      <p>The first answer is redundancy: real data repeats itself and uses some symbols far more than others. The second answer is a counting argument: there aren't enough short files to go around. Neither answer needs any advanced maths.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain the difference between data and information, and why redundancy is what a compressor removes.</li>
+        <li>Encode and decode by hand with run-length encoding, LZ77 and Huffman coding.</li>
+        <li>Describe how DEFLATE combines LZ77 and Huffman coding, and what a ZIP file contains besides compressed bytes.</li>
+        <li>Prove that no lossless compressor can shrink every input, and connect that to Shannon entropy.</li>
+        <li>Choose between lossless and lossy compression, and between gzip, Brotli, zstd and LZ4, for a real system.</li>
+        <li>Spot the security traps: zip bombs and compression side channels.</li>
+        <li>Explain why a good predictor, including a large language model, is also a good compressor.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">Every example in this lecture was run in Python before it was written down. The code snippets are short enough to type in and try yourself, and the eleven plates let you run the ideas in the page.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Bits and redundancy</td><td>Data is not the same as information</td></tr>
+        <tr><td>2</td><td>Run-length encoding</td><td>Store a run once, with its count</td></tr>
+        <tr><td>3</td><td>Dictionary compression</td><td>Replace repeated phrases with short references</td></tr>
+        <tr><td>4</td><td>LZ77</td><td>Point back at text you have already seen</td></tr>
+        <tr><td>5</td><td>Huffman coding</td><td>Give common symbols short codes</td></tr>
+        <tr><td>6</td><td>DEFLATE and ZIP</td><td>LZ77 then Huffman, inside an archive</td></tr>
+        <tr><td>7</td><td>Limits</td><td>The pigeonhole principle and entropy</td></tr>
+        <tr><td>8</td><td>Lossy compression</td><td>Throw away what people won't notice</td></tr>
+        <tr><td>9</td><td>Real systems</td><td>Trade-offs, zip bombs, side channels</td></tr>
+        <tr><td>10</td><td>Prediction is compression</td><td>Where AI comes in</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Bits, encodings and redundancy" data-short="Part 1 · Redundancy">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Bits, encodings and redundancy</h2>
+    <p>A file is a sequence of bits, but how many bits it uses depends on the encoding you picked, not on how much it actually says. Compression is the search for a cheaper encoding.</p></div></div></header>
+  <div class="col">
+    <h3>Data versus information</h3>
+    <p>In plain ASCII every character costs 8 bits. The string <code>AAAAAAAAAA</code> costs 80 bits, but what it says fits in a short sentence: "ten A's". The 80 bits are the <em>data</em>. The short description is closer to the <em>information</em>. The gap between them is <strong>redundancy</strong>, and redundancy is what a compressor removes.</p>
+    <p>Redundancy shows up in a few recurring forms:</p>
+    <table>
+      <thead><tr><th>Kind of redundancy</th><th>Example</th><th>Technique that exploits it</th></tr></thead>
+      <tbody>
+        <tr><td>Runs of the same value</td><td>A scanned page that is mostly white pixels</td><td>Run-length encoding (Part 2)</td></tr>
+        <tr><td>Repeated phrases</td><td>"computer science" 100 times in a paper</td><td>Dictionary coding and LZ77 (Parts 3 and 4)</td></tr>
+        <tr><td>Skewed symbol frequencies</td><td><code>e</code> is common in English, <code>z</code> is rare</td><td>Huffman and arithmetic coding (Part 5)</td></tr>
+        <tr><td>Detail people can't perceive</td><td>Tiny colour shifts in a photo, quiet sounds under loud ones</td><td>Lossy compression (Part 8)</td></tr>
+      </tbody>
+    </table>
+    <h3>The vocabulary</h3>
+    <ul>
+      <li><strong>Encoder (compressor)</strong>: turns the original into a compressed form.</li>
+      <li><strong>Decoder (decompressor)</strong>: turns the compressed form back.</li>
+      <li><strong>Lossless</strong>: decode(encode(x)) == x, bit for bit. ZIP, PNG, FLAC.</li>
+      <li><strong>Lossy</strong>: decode(encode(x)) is close to x, judged by a human. JPEG, MP3, most video.</li>
+      <li><strong>Compression ratio</strong>: original size divided by compressed size. A 10 MB file that becomes 2 MB has a ratio of 5:1, or "compresses to 20%".</li>
+      <li><strong>Model</strong>: what the compressor assumes about the data. Every compressor has one, even if it's only "runs are common".</li>
+    </ul>
+    <h3>A thought experiment</h3>
+    <p>You and a friend both own the same 1,000-page dictionary. To send the word "serendipity" you could spell out 11 letters, or you could send "page 742, entry 15". The second message is shorter only because you share something in advance. Every compressor works this way: the encoder and decoder share a set of rules (a model), and the compressed file is the list of choices made within those rules.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Run-length encoding (RLE)" data-short="Part 2 · Run-length encoding">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Run-length encoding</h2>
+    <p>RLE stores each run of identical symbols once, together with how long the run is. It is the simplest real compressor. It works very well on long runs and badly on everything else.</p></div></div></header>
+  <div class="col">
+    <h3>Worked examples</h3>
+    <p>All four rows below come from running the encoder in the next section.</p>
+    <table>
+      <thead><tr><th>Input</th><th class="num">Length</th><th>RLE output</th><th class="num">Length</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td><code>AAAAAAAAAA</code></td><td class="num">10</td><td><code>10A</code></td><td class="num">3</td><td>70% smaller</td></tr>
+        <tr><td><code>BBBBBCCCCCCCC</code></td><td class="num">13</td><td><code>5B8C</code></td><td class="num">4</td><td>69% smaller</td></tr>
+        <tr><td>One row of a black-and-white image: 12 white, 1 black, 12 white, 3 black, 24 white, 1 black, 14 white</td><td class="num">67</td><td><code>12W1B12W3B24W1B14W</code></td><td class="num">18</td><td>73% smaller</td></tr>
+        <tr><td><code>ABCDEFGH</code></td><td class="num">8</td><td><code>1A1B1C1D1E1F1G1H</code></td><td class="num">16</td><td><strong>Twice as big</strong></td></tr>
+      </tbody>
+    </table>
+    <p>The last row is the important one. When nothing repeats, every symbol pays for a count it doesn't need, so the output grows.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Run-length encoder</b><span>Type anything, or pick an example</span></div><div class="pb" data-plate="rle"></div>
+    <figcaption class="pn">Each block is one run, sized by its length. The encoder writes a count and a symbol per run, so a string with no runs doubles in size.</figcaption></div></figure>
+  <div class="col">
+    <h3>The code</h3>
+<pre data-lang="python">
+def rle_encode(s):
+    out, i = [], 0
+    while i &lt; len(s):
+        j = i
+        while j &lt; len(s) and s[j] == s[i]:
+            j += 1
+        out.append((j - i, s[i]))   # (count, symbol)
+        i = j
+    return out
+
+def rle_decode(pairs):
+    return "".join(sym * count for count, sym in pairs)
+
+assert rle_decode(rle_encode("WWWWBBBW")) == "WWWWBBBW"
+</pre>
+    <p>Notice the encoder returns <code>(count, symbol)</code> pairs rather than the string <code>"4W3B1W"</code>. Writing counts as digits inside text breaks as soon as the data itself contains digits: does <code>"33A"</code> mean thirty-three A's, or three 3's followed by one A? Real formats avoid this with fixed-size binary fields or escape codes.</p>
+    <h3>Making RLE less fragile</h3>
+    <p>Two common fixes stop RLE from blowing up on varied data:</p>
+    <ul>
+      <li><strong>Escape-based RLE</strong>: only runs longer than some threshold are encoded. A special marker byte announces "a run follows". Everything else is copied as-is, so varied data grows by almost nothing.</li>
+      <li><strong>PackBits</strong> (used in TIFF and old Macintosh graphics): a header byte says either "the next n bytes are literal" or "repeat the next byte n times". The worst case is about one extra byte per 128.</li>
+    </ul>
+    <h3>Where RLE is used today</h3>
+    <ul>
+      <li><strong>Fax machines and TIFF</strong>: scanned documents are long runs of white with short runs of black.</li>
+      <li><strong>JPEG</strong>: after quantisation (Part 8), most coefficients are zero, so JPEG run-length codes the zeros before Huffman coding.</li>
+      <li><strong>Columnar databases and Parquet</strong>: a sorted <code>country</code> column holds long runs of the same value, and RLE shrinks it dramatically.</li>
+      <li><strong>Bitmaps and game sprites</strong>: large flat-colour regions.</li>
+    </ul>
+    <div class="keyidea"><b>Key idea.</b> RLE's model of the world is "the next symbol is probably the same as the last one". When that model is right, it compresses. When it's wrong, it expands. Every compressor in this lecture has the same shape: a model, and a penalty when the model is wrong.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Dictionary-based compression" data-short="Part 3 · Dictionaries">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Dictionary-based compression</h2>
+    <p>If whole phrases repeat, replace each copy with a short reference to one stored copy. This only pays off when the phrase is long enough and repeats often enough to cover the cost of storing the dictionary.</p></div></div></header>
+  <div class="col">
+    <h3>The idea</h3>
+    <p>Say a paper uses the phrase <code>computer science</code> (16 bytes) 100 times. That's 1,600 bytes on the phrase alone. Now build a tiny dictionary:</p>
+<pre data-lang="text">
+DICTIONARY:  #1 = "computer science"
+TEXT:        "... the field of #1 grew out of mathematics. Early #1 departments ..."
+</pre>
+    <p>The decoder reads the dictionary first, then expands every <code>#1</code> back into the full phrase.</p>
+    <h3>The break-even rule</h3>
+    <p>The dictionary isn't free. Let:</p>
+    <ul>
+      <li><i>L</i> = length of the phrase in bytes</li>
+      <li><i>t</i> = size of one reference in bytes</li>
+      <li><i>h</i> = overhead of storing a dictionary entry (its length, its ID)</li>
+      <li><i>n</i> = number of times the phrase appears</li>
+    </ul>
+    <div class="formula">savings = <i>n</i> (<i>L</i> − <i>t</i>) − (<i>L</i> + <i>h</i>)</div>
+    <p>You only win when the savings are positive. Three examples, all with 2-byte references and 2 bytes of entry overhead:</p>
+    <table>
+      <thead><tr><th>Phrase</th><th class="num">L</th><th class="num">Uses to break even</th><th>Savings at 100 uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>computer science</code></td><td class="num">16 bytes</td><td class="num">2</td><td>100 × 14 − 18 = 1,382 bytes</td></tr>
+        <tr><td><code>the</code></td><td class="num">3 bytes</td><td class="num">6</td><td>100 × 1 − 5 = 95 bytes</td></tr>
+        <tr><td><code>zygomorphic</code> (used once)</td><td class="num">11 bytes</td><td class="num">never, at 1 use</td><td>1 × 9 − 13 = −4 bytes, a loss</td></tr>
+      </tbody>
+    </table>
+    <p>This is the trade-off in a nutshell: a reference only helps when the phrase is long, frequent, or both. A real compressor has to find these phrases automatically and decide which ones are worth it.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Dictionary break-even</b><span>Move the sliders</span></div><div class="pb" data-plate="dict"></div>
+    <figcaption class="pn">The bars compare the bytes spent on the phrase without a dictionary and with one. The dictionary entry is a fixed cost that only repetition pays back.</figcaption></div></figure>
+  <div class="col">
+    <h3>Three ways to get a dictionary</h3>
+    <table>
+      <thead><tr><th>Approach</th><th>How the dictionary is built</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td>Static</td><td>Fixed in advance and built into both encoder and decoder, so it's never sent</td><td>Brotli ships a built-in dictionary of about 120 KB of common web strings (HTML tags, English words)</td></tr>
+        <tr><td>Trained</td><td>Built from sample data, shared out of band</td><td><code>zstd --train</code> builds a dictionary from thousands of small JSON messages, which helps a lot when each message is too small to compress on its own</td></tr>
+        <tr><td>Adaptive</td><td>Built on the fly from data already processed; the decoder rebuilds the same dictionary as it goes, so it is never sent</td><td>LZ78, LZW (GIF images, Unix <code>compress</code>), and LZ77, the subject of Part 4</td></tr>
+      </tbody>
+    </table>
+    <p>The adaptive approach is the clever one. Since the decoder sees exactly the same data as the encoder, in the same order, both can grow identical dictionaries without ever transmitting them. LZ77 takes this further and makes the dictionary simply "everything I've seen recently".</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="LZ77, pointing backwards" data-short="Part 4 · LZ77">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>LZ77, pointing backwards</h2>
+    <p>LZ77 replaces a repeated sequence with an instruction: "go back <em>distance</em> characters and copy <em>length</em> characters". The dictionary is just the recent past of the file itself, so nothing extra is ever stored. Abraham Lempel and Jacob Ziv published it in 1977, and it is still at the heart of ZIP, gzip, PNG, zstd and Brotli.</p></div></div></header>
+  <div class="col">
+    <h3>The output: literals and matches</h3>
+    <p>An LZ77 encoder reads the input left to right and emits one of two kinds of token:</p>
+    <ul>
+      <li><strong>Literal</strong>: "here is a character I haven't seen in a useful context". Example: <code>'T'</code>.</li>
+      <li><strong>Match</strong>: a (distance, length) pair. Example: <code>(13, 5)</code> means "step back 13 positions and copy 5 characters".</li>
+    </ul>
+    <p>It only searches a limited <strong>sliding window</strong> of recent data. In DEFLATE that window is 32 KB, matches are 3 to 258 bytes long, and a match shorter than 3 isn't worth it because the pair would cost more than the literals it replaces.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · LZ77, one token at a time</b><span>Step, play, or type your own text</span></div><div class="pb" data-plate="lz77"></div>
+    <figcaption class="pn">Dark cells are literals, the outlined cells are where a match copies from, and the coloured cells are what it writes. The encoder here is the same greedy one used for every example in this part: minimum match 3, window 32 KB, nearest match on a tie.</figcaption></div></figure>
+  <div class="col">
+    <h3>Example 1: <code>TO BE OR NOT TO BE</code></h3>
+<pre data-lang="text">
+T O _ B E _ O R _ N O T _  (13,5)
+</pre>
+    <p>The first 13 characters are literals because none of them repeats a long enough earlier sequence. At position 13 the encoder sees <code>TO BE</code> and finds it 13 positions back, at the start. Five characters become one pair.</p>
+    <h3>Example 2: <code>the rain in spain falls mainly on the plain</code></h3>
+    <p>Running the encoder on this 43-character sentence gives 26 literals and 5 matches:</p>
+<pre data-lang="text">
+t h e _ r a i n _ (3,3) s p (9,4) f a l l s _ m (11,3) l y _ o n _ (34,4) p l (15,3)
+</pre>
+    <table>
+      <thead><tr><th>Match</th><th>Copies</th><th>Found in</th></tr></thead>
+      <tbody>
+        <tr><td>(3,3)</td><td><code>in_</code></td><td>"ra<strong>in_</strong>" 3 back</td></tr>
+        <tr><td>(9,4)</td><td><code>ain_</code></td><td>"r<strong>ain_</strong>" 9 back</td></tr>
+        <tr><td>(11,3)</td><td><code>ain</code></td><td>"sp<strong>ain</strong>" 11 back</td></tr>
+        <tr><td>(34,4)</td><td><code>the_</code></td><td>"<strong>the_</strong>" at the very start</td></tr>
+        <tr><td>(15,3)</td><td><code>ain</code></td><td>"m<strong>ain</strong>ly" 15 back</td></tr>
+      </tbody>
+    </table>
+    <p>The "ain" in this sentence occurs four times, and every repeat costs one short pair instead of three letters.</p>
+    <h3>Example 3: the overlap trick, <code>ABCABCABC</code></h3>
+    <p>The encoder outputs three literals and one match: <code>A B C (3,6)</code>. But only 3 characters exist when the match starts. How can you copy 6?</p>
+    <p>The decoder copies <strong>one character at a time</strong>, and each copied character immediately becomes available to copy again:</p>
+    <table>
+      <thead><tr><th>Step</th><th>Copy from position</th><th>Character</th><th>Output so far</th></tr></thead>
+      <tbody>
+        <tr><td>start</td><td></td><td></td><td><code>ABC</code></td></tr>
+        <tr><td>1</td><td>0</td><td>A</td><td><code>ABCA</code></td></tr>
+        <tr><td>2</td><td>1</td><td>B</td><td><code>ABCAB</code></td></tr>
+        <tr><td>3</td><td>2</td><td>C</td><td><code>ABCABC</code></td></tr>
+        <tr><td>4</td><td>3 (written in step 1)</td><td>A</td><td><code>ABCABCA</code></td></tr>
+        <tr><td>5</td><td>4 (written in step 2)</td><td>B</td><td><code>ABCABCAB</code></td></tr>
+        <tr><td>6</td><td>5 (written in step 3)</td><td>C</td><td><code>ABCABCABC</code></td></tr>
+      </tbody>
+    </table>
+    <p>The extreme case is <code>AAAAAAAAAA</code>, which becomes <code>A (1,9)</code>: one literal, then "copy the previous character 9 times". LZ77 gets run-length encoding for free. The same thing happens with <code>blah blah blah blah!</code>, which the encoder turns into <code>b l a h _ (5,14) !</code>.</p>
+    <h3>The decoder is tiny</h3>
+<pre data-lang="python">
+def lz77_decode(tokens):
+    out = []
+    for tok in tokens:
+        if tok[0] == "lit":
+            out.append(tok[1])
+        else:
+            _, distance, length = tok
+            for _ in range(length):          # one at a time, so overlaps work
+                out.append(out[-distance])
+    return "".join(out)
+
+print(lz77_decode([("lit","A"),("lit","B"),("lit","C"),("copy",3,6)]))  # ABCABCABC
+</pre>
+    <h3>The encoder is where the work is</h3>
+    <p>Decompression is fast and simple. Compression is the expensive side, because the encoder has to <em>find</em> good matches. A naive search compares every position against every earlier position in the window, which is far too slow. Real encoders use tricks:</p>
+    <ul>
+      <li><strong>Hash chains</strong>: hash the next 3 bytes and keep a linked list of earlier positions with the same hash. Only those positions are checked.</li>
+      <li><strong>Lazy matching</strong>: before taking a match, check whether starting one byte later gives a longer one. If so, emit a literal and take the better match.</li>
+      <li><strong>Effort levels</strong>: <code>gzip -1</code> gives up quickly; <code>gzip -9</code> searches longer chains. That's the whole difference between compression levels, and it's why higher levels are slower to compress but not slower to decompress.</li>
+    </ul>
+    <p>This asymmetry matters in practice. Compress once and decompress millions of times (a software download, a web asset) and it pays to compress at the highest level.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Huffman coding" data-short="Part 5 · Huffman coding">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Huffman coding</h2>
+    <p>Huffman coding gives frequent symbols short bit codes and rare symbols long ones, so the total number of bits drops. David Huffman found the method in 1952 as an MIT graduate student. For coding one symbol at a time, no prefix code does better.</p></div></div></header>
+  <div class="col">
+    <h3>Why fixed-length codes waste space</h3>
+    <p>Take <code>ABRACADABRA</code>: 11 characters, 5 distinct symbols.</p>
+    <table>
+      <thead><tr><th>Encoding</th><th class="num">Bits per symbol</th><th class="num">Total</th></tr></thead>
+      <tbody>
+        <tr><td>ASCII</td><td class="num">8</td><td class="num">88 bits</td></tr>
+        <tr><td>Smallest fixed-length code (5 symbols need 3 bits)</td><td class="num">3</td><td class="num">33 bits</td></tr>
+        <tr><td>Huffman</td><td class="num">1 for A, 3 for the rest</td><td class="num"><strong>23 bits</strong></td></tr>
+      </tbody>
+    </table>
+    <p>A appears 5 times out of 11. Giving it a 1-bit code instead of 3 saves 10 bits on its own.</p>
+    <h3>The prefix problem</h3>
+    <p>Variable-length codes create a new problem. Suppose A = <code>0</code>, B = <code>01</code> and C = <code>1</code>. The bits <code>01</code> could be "B" or "A then C". The decoder can't tell.</p>
+    <p>The fix is a <strong>prefix-free code</strong>: no complete code is the start of another complete code. Then the decoder reads bits until they match a code, outputs that symbol, and starts again. There's never any doubt. Codes built from the leaves of a binary tree are always prefix-free, because a leaf is the end of a path and nothing continues past it.</p>
+    <h3>Building the tree by hand</h3>
+    <p>The algorithm is greedy: <strong>repeatedly merge the two least frequent items</strong>.</p>
+    <p>Counts for <code>ABRACADABRA</code>: A = 5, B = 2, R = 2, C = 1, D = 1.</p>
+    <table>
+      <thead><tr><th>Step</th><th>Merge the two smallest</th><th>New node</th><th>Items left</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>C (1) + D (1)</td><td>CD (2)</td><td>A5, B2, R2, CD2</td></tr>
+        <tr><td>2</td><td>B (2) + R (2)</td><td>BR (4)</td><td>A5, CD2, BR4</td></tr>
+        <tr><td>3</td><td>CD (2) + BR (4)</td><td>CDBR (6)</td><td>A5, CDBR6</td></tr>
+        <tr><td>4</td><td>A (5) + CDBR (6)</td><td>root (11)</td><td>done</td></tr>
+      </tbody>
+    </table>
+    <p>Label every left branch <code>0</code> and every right branch <code>1</code>, then read each symbol's path from the root:</p>
+    <table>
+      <thead><tr><th>Symbol</th><th class="num">Count</th><th>Code</th><th class="num">Bits used</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td class="num">5</td><td><code>0</code></td><td class="num">5</td></tr>
+        <tr><td>C</td><td class="num">1</td><td><code>100</code></td><td class="num">3</td></tr>
+        <tr><td>D</td><td class="num">1</td><td><code>101</code></td><td class="num">3</td></tr>
+        <tr><td>B</td><td class="num">2</td><td><code>110</code></td><td class="num">6</td></tr>
+        <tr><td>R</td><td class="num">2</td><td><code>111</code></td><td class="num">6</td></tr>
+        <tr class="total"><td>Total</td><td class="num">11</td><td></td><td class="num">23</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Huffman tree builder</b><span>Step through the merges</span></div><div class="pb" data-plate="huff"></div>
+    <figcaption class="pn">Each step merges the two lightest trees, highlighted before they join. At the last step every symbol's code is its path from the root: left is 0, right is 1. Ties are broken the same way as Python's heapq in the code below, so ABRACADABRA gives exactly the table above.</figcaption></div></figure>
+  <div class="col">
+    <p>The whole message encodes as:</p>
+<pre data-lang="text">
+A  B   R   A C   A D   A B   R   A
+0 110 111 0 100 0 101 0 110 111 0   -&gt;  01101110100010101101110  (23 bits)
+</pre>
+    <p>To decode, start at the root and follow the bits. <code>0</code> reaches the leaf A straight away, so output A and go back to the root. Then <code>1</code>, <code>1</code>, <code>0</code> reaches B. And so on.</p>
+    <p>Ties can be broken differently. In step 2, merging B with CD instead gives code lengths A = 1, R = 2, B = 3, C = 4, D = 4. That's a different tree, but it also totals 23 bits. Huffman's guarantee is about the total, not about any particular symbol's code.</p>
+    <h3>The code</h3>
+<pre data-lang="python">
+import heapq, itertools
+from collections import Counter
+
+def huffman_codes(text):
+    tie = itertools.count()                       # breaks ties between equal counts
+    heap = [(f, next(tie), {sym: ""}) for sym, f in Counter(text).items()]
+    heapq.heapify(heap)
+    while len(heap) &gt; 1:
+        f1, _, left = heapq.heappop(heap)          # two least frequent
+        f2, _, right = heapq.heappop(heap)
+        merged = {s: "0" + c for s, c in left.items()}
+        merged.update({s: "1" + c for s, c in right.items()})
+        heapq.heappush(heap, (f1 + f2, next(tie), merged))
+    return heap[0][2]
+
+print(huffman_codes("ABRACADABRA"))
+# {'A': '0', 'C': '100', 'D': '101', 'B': '110', 'R': '111'}
+</pre>
+    <h3>On real text</h3>
+    <p>Running the same function on this lecture's source transcript (14,240 characters of English):</p>
+    <table>
+      <thead><tr><th>Character</th><th class="num">Times used</th><th class="num">Huffman code length</th></tr></thead>
+      <tbody>
+        <tr><td>space</td><td class="num">2,351</td><td class="num">3 bits</td></tr>
+        <tr><td><code>e</code></td><td class="num">1,548</td><td class="num">3 bits</td></tr>
+        <tr><td><code>t</code></td><td class="num">1,012</td><td class="num">4 bits</td></tr>
+        <tr><td><code>q</code></td><td class="num">28</td><td class="num">9 bits</td></tr>
+        <tr><td><code>z</code></td><td class="num">20</td><td class="num">10 bits</td></tr>
+      </tbody>
+    </table>
+    <p>The average comes to 4.42 bits per character instead of 8, so the file shrinks to about 7,860 bytes, or 55% of its size. That's good, but zlib gets the same file down to 37%. The difference is LZ77: Huffman only knows how often each letter appears, not that whole words and phrases repeat.</p>
+    <h3>Practical details</h3>
+    <ul>
+      <li><strong>The decoder needs the code table.</strong> Real formats send it compactly as a <strong>canonical Huffman code</strong>: only the code <em>length</em> of each symbol is transmitted, and both sides rebuild identical codes from the lengths by a fixed rule.</li>
+      <li><strong>The 1-bit floor.</strong> Every symbol costs at least 1 bit. If one symbol has 99% probability, it ideally deserves about 0.015 bits, but Huffman must spend a whole bit on it. <strong>Arithmetic coding</strong> and <strong>asymmetric numeral systems (ANS)</strong> fix this by effectively spending fractional bits. Zstandard uses an ANS variant called FSE for some of its streams.</li>
+      <li><strong>Symbols don't have to be letters.</strong> They can be anything you can count, including LZ77's match instructions. That's the key to the next part.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="DEFLATE and the ZIP format" data-short="Part 6 · DEFLATE and ZIP">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>DEFLATE and the ZIP format</h2>
+    <p>DEFLATE runs LZ77 first to remove repeated sequences, then Huffman-codes the resulting stream of literals and matches. ZIP is a container that stores many DEFLATE-compressed files plus the names, checksums and directory needed to get them back. Phil Katz created the ZIP format for PKZIP in 1989 and added DEFLATE in the early 1990s. DEFLATE was later written up as RFC 1951 in 1996.</p></div></div></header>
+  <div class="col">
+    <h3>Two stages, two different jobs</h3>
+    <table>
+      <thead><tr><th>Stage</th><th>Removes</th><th>Output</th></tr></thead>
+      <tbody>
+        <tr><td>LZ77</td><td>Repetition: words, phrases, whole lines seen before</td><td>A stream of literals and (length, distance) matches</td></tr>
+        <tr><td>Huffman</td><td>Skew: some literals and some match lengths are far more common than others</td><td>A packed bitstream</td></tr>
+      </tbody>
+    </table>
+    <h3>How the token stream is packed</h3>
+    <p>DEFLATE's clever move is to put literals and match lengths into <strong>one alphabet</strong>, so a single Huffman code covers both:</p>
+    <table>
+      <thead><tr><th>Symbol range</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>0 to 255</td><td>A literal byte</td></tr>
+        <tr><td>256</td><td>End of block</td></tr>
+        <tr><td>257 to 285</td><td>A match length (3 to 258), some followed by a few extra raw bits to pin down the exact length</td></tr>
+      </tbody>
+    </table>
+    <p>Distances get their own second alphabet of 30 codes, again with extra bits for the exact value up to 32,768. After a length symbol, the decoder knows a distance symbol comes next and switches tables.</p>
+    <p>This is exactly why Huffman symbols "can also represent instructions". If matches of length 3 and 4 are very common in your file, those length symbols get short codes, just like the letter <code>e</code>.</p>
+    <h3>Blocks</h3>
+    <p>A DEFLATE stream is a series of blocks, and the encoder picks the best type for each one:</p>
+    <ul>
+      <li><strong>Stored</strong>: raw bytes, no compression. Used when the data won't compress. The cost is a 5-byte header per block of up to 64 KB, which is why compressing 100,000 random bytes produced 100,041 bytes in our experiment, not something much larger.</li>
+      <li><strong>Fixed Huffman</strong>: a predefined code table, so no table needs to be sent. Good for short blocks.</li>
+      <li><strong>Dynamic Huffman</strong>: custom tables built for this block, sent at the start of the block. The tables are themselves compressed with a third small Huffman code.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Inside a real ZIP file</b><span>Select any part of the archive</span></div><div class="pb" data-plate="zip"></div>
+    <figcaption class="pn">The archive holds two identical copies of the 14,240-byte transcript and is 10,804 bytes long. Header parts are drawn wider than their true size so you can select them; the byte ranges are exact.</figcaption></div></figure>
+  <div class="col">
+    <h3>Inside a ZIP file</h3>
+    <p>I zipped two identical copies of the 14,240-byte transcript and inspected the archive:</p>
+    <table>
+      <thead><tr><th>Entry</th><th class="num">Original</th><th class="num">Compressed</th><th>Method</th><th>CRC-32</th><th class="num">Starts at byte</th></tr></thead>
+      <tbody>
+        <tr><td><code>notes/lecture.txt</code></td><td class="num">14,240</td><td class="num">5,276</td><td>8 (DEFLATE)</td><td><code>5877d6c8</code></td><td class="num">0</td></tr>
+        <tr><td><code>notes/lecture_copy.txt</code></td><td class="num">14,240</td><td class="num">5,276</td><td>8 (DEFLATE)</td><td><code>5877d6c8</code></td><td class="num">5,323</td></tr>
+      </tbody>
+    </table>
+    <p>The archive is 10,804 bytes, laid out like this:</p>
+    <ol>
+      <li><strong>Local file header</strong> for each file. It starts with the bytes <code>PK\x03\x04</code> (PK for Phil Katz) and holds the name, method, CRC-32 and sizes. The compressed data follows it.</li>
+      <li><strong>Central directory</strong> near the end (from byte 10,651 here, one 63- or 68-byte entry per file). It lists every file again with its offset, so a tool can show the contents or extract one file without reading the whole archive.</li>
+      <li><strong>End of central directory record</strong>, the last 22 bytes (from byte 10,782), which says where the central directory starts. Unzip tools read a ZIP from the end.</li>
+    </ol>
+    <p>The CRC-32 is a checksum of the original file. After decompressing, the tool recomputes it. A mismatch means the archive is corrupted.</p>
+    <h3>ZIP vs .tar.gz: a revealing experiment</h3>
+    <p>The same two identical files packed as <code>.tar.gz</code> came to <strong>5,744 bytes</strong>, almost half the ZIP's size. Why?</p>
+    <ul>
+      <li>ZIP compresses <strong>each file separately</strong>. The second copy can't refer back to the first, so it gets compressed from scratch.</li>
+      <li><code>.tar.gz</code> first joins all files into one stream (tar), then compresses the whole stream (gzip). The second copy sits within LZ77's 32 KB window of the first, so it collapses into a handful of long matches.</li>
+    </ul>
+    <p>That's the trade-off. ZIP gives you random access to individual files. A "solid" archive like <code>.tar.gz</code> or 7-Zip's solid mode finds redundancy across files, but you have to decompress from the start to reach the file you want.</p>
+    <h3>DEFLATE is everywhere</h3>
+    <ul>
+      <li><strong>gzip</strong> (<code>.gz</code>, and HTTP <code>Content-Encoding: gzip</code>): DEFLATE plus a small header and a CRC-32 trailer.</li>
+      <li><strong>zlib</strong>: DEFLATE with a 2-byte header and an Adler-32 checksum; used inside PNG, PDF streams, Git objects and countless libraries.</li>
+      <li><strong>PNG</strong>: each pixel row is first filtered (for example, stored as the difference from the row above) so it turns into small, repetitive numbers, then DEFLATE compresses it.</li>
+      <li><strong>Office files and app packages</strong>: <code>.docx</code>, <code>.xlsx</code>, <code>.pptx</code>, <code>.jar</code>, <code>.apk</code> and <code>.epub</code> are all ZIP files. Rename one to <code>.zip</code> and open it.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="The limits of compression" data-short="Part 7 · Limits">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>The limits of compression</h2>
+    <p>No lossless compressor can make every file smaller. It's a counting fact, not a missing invention. Entropy tells you how far a particular kind of data can be squeezed.</p></div></div></header>
+  <div class="col">
+    <h3>The pigeonhole proof</h3>
+    <p>There are 2<sup>8</sup> = 256 different 8-bit files. Count all the files that are <em>shorter</em> than 8 bits:</p>
+    <table>
+      <thead><tr><th>Length</th><th class="num">Number of possible files</th></tr></thead>
+      <tbody>
+        <tr><td>0 bits (empty)</td><td class="num">1</td></tr><tr><td>1 bit</td><td class="num">2</td></tr><tr><td>2 bits</td><td class="num">4</td></tr><tr><td>3 bits</td><td class="num">8</td></tr>
+        <tr><td>4 bits</td><td class="num">16</td></tr><tr><td>5 bits</td><td class="num">32</td></tr><tr><td>6 bits</td><td class="num">64</td></tr><tr><td>7 bits</td><td class="num">128</td></tr>
+        <tr class="total"><td>All shorter lengths</td><td class="num">255</td></tr>
+      </tbody>
+    </table>
+    <p>256 inputs, only 255 shorter outputs. If every input got a shorter output, two inputs would have to share one, and the decompressor couldn't know which to restore. The same holds for any length <i>n</i>:</p>
+    <div class="formula">Σ<sub><i>k</i>=0</sub><sup><i>n</i>−1</sup> 2<sup><i>k</i></sup> = 2<sup><i>n</i></sup> − 1 &lt; 2<sup><i>n</i></sup></div>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Not enough short files</b><span>Change the file length</span></div><div class="pb" data-plate="pigeon"></div>
+    <figcaption class="pn">Every input file on the left needs its own shorter file on the right. There is always exactly one short, whatever the length.</figcaption></div></figure>
+  <div class="col">
+    <p>So for every file a compressor shrinks, some other file must stay the same size or grow. Good compressors simply arrange for the files that grow to be ones nobody cares about, such as random noise.</p>
+    <p>This also answers the opening question. If you could always compress a compressed file again, you could repeat until the file was 1 byte. Then there would be only 256 possible movies in the world.</p>
+    <h3>Entropy: how much information is really there</h3>
+    <p>Claude Shannon defined the entropy of a source in 1948. If symbol <i>i</i> appears with probability <i>p<sub>i</sub></i>:</p>
+    <div class="formula"><i>H</i> = −Σ<sub><i>i</i></sub> <i>p<sub>i</sub></i> log<sub>2</sub> <i>p<sub>i</sub></i> &nbsp;bits per symbol</div>
+    <p>Read it as "the average surprise". A symbol with probability <i>p</i> carries log<sub>2</sub>(1/<i>p</i>) bits of surprise. Common symbols surprise you little, rare ones a lot.</p>
+    <table>
+      <thead><tr><th>Source</th><th>Entropy</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>A fair coin</td><td>1 bit per flip</td><td>Can't be stored in less than 1 bit per flip</td></tr>
+        <tr><td>A coin that lands heads 99% of the time</td><td>about 0.08 bits per flip</td><td>1,000 flips could fit in about 81 bits</td></tr>
+        <tr><td>A fair 6-sided die</td><td>about 2.58 bits per roll</td><td></td></tr>
+        <tr><td>Letters of <code>ABRACADABRA</code></td><td>2.04 bits per symbol</td><td>Floor of 22.4 bits for the word; Huffman got 23</td></tr>
+        <tr><td>Characters of the transcript, counted one at a time</td><td>4.39 bits per character</td><td>Huffman got 4.42</td></tr>
+        <tr><td>Bytes from a random number generator</td><td>7.998 bits per byte</td><td>Essentially incompressible</td></tr>
+      </tbody>
+    </table>
+    <p>Shannon's source coding theorem says you can't losslessly beat the entropy on average, and you can get arbitrarily close to it.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · Entropy meter</b><span>Type or paste any text</span></div><div class="pb" data-plate="entropy"></div>
+    <figcaption class="pn">Counts every character, one at a time, with no context. The entropy line is the floor for any code that treats characters independently; the Huffman line is what the Plate 4 algorithm actually achieves on this text.</figcaption></div></figure>
+  <div class="col">
+    <h3>Entropy depends on the model</h3>
+    <p>Here's a puzzle. The transcript's per-character entropy is 4.39 bits, yet zlib compressed it to 37%, about 2.97 bits per character. How did zlib beat the limit?</p>
+    <p>It didn't. The 4.39 figure treats each character as independent, ignoring what came before. But after <code>compres</code>, the next letter is almost certainly <code>s</code>. A model that uses context sees much less surprise. Shannon's own experiments with people guessing the next letter of English text put the true figure around 1 bit per character. The better your model of the data, the lower the entropy you measure and the smaller the file you can produce.</p>
+    <h3>The experiment</h3>
+    <p>I compressed four kinds of data with three standard tools. Sizes are compressed size as a percentage of the original:</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 8 · Four kinds of data, three compressors</b><span>Compressed size as % of original</span></div><div class="pb" data-plate="exp"></div>
+    <figcaption class="pn">Measured with Python's zlib (level 9), bz2 (level 9) and lzma (preset 9). Bars past the 100% line mean the "compressed" file is bigger than the original.</figcaption></div></figure>
+  <div class="col">
+    <p>Three lessons sit in these results:</p>
+    <ol>
+      <li><strong>Repetitive data collapses.</strong> 78 KB of one sentence became 288 bytes with zlib.</li>
+      <li><strong>Compressed and random data don't shrink. They grow slightly.</strong> The format's headers and checksums are pure overhead when there's nothing to remove.</li>
+      <li><strong>Compressing twice doesn't help.</strong> The first pass already removed the patterns. Its output looks random, and random data can't be compressed.</li>
+    </ol>
+    <p>This is also why zipping a folder of JPEGs or MP4s barely changes its size. Those files are already compressed.</p>
+    <h3>Kolmogorov complexity: the ultimate limit</h3>
+    <p>Entropy measures a <em>source</em> of data. Kolmogorov complexity measures <em>one particular file</em>: the length of the shortest program that prints it. The first million digits of pi look random to zlib, but a program of a few hundred bytes can produce them. So their true complexity is tiny. Sadly, Kolmogorov complexity is provably uncomputable, so no compressor can always find the shortest description. Every practical compressor is a bet on which patterns are likely.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Lossless vs lossy compression" data-short="Part 8 · Lossy compression">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Lossless vs lossy compression</h2>
+    <p>Lossy compression throws away information that people are unlikely to notice, then compresses what's left losslessly. That's how a photo or a song can shrink by 10 times or more when ZIP would barely touch it.</p></div></div></header>
+  <div class="col">
+    <h3>The distinction</h3>
+    <table>
+      <thead><tr><th></th><th>Lossless</th><th>Lossy</th></tr></thead>
+      <tbody>
+        <tr><td>Guarantee</td><td>Every bit comes back exactly</td><td>The result looks or sounds close enough</td></tr>
+        <tr><td>Typical ratio</td><td>2:1 to 5:1 on text, much less on media</td><td>10:1 or more on photos, audio and video</td></tr>
+        <tr><td>Examples</td><td>ZIP, gzip, PNG, FLAC, zstd</td><td>JPEG, MP3, AAC, H.264, AV1</td></tr>
+        <tr><td>Use it for</td><td>Code, documents, databases, executables, medical and legal records</td><td>Photos, music, video, voice calls</td></tr>
+      </tbody>
+    </table>
+    <p>The choice depends on what a mistake costs. One flipped bit in a program can crash it. One slightly wrong pixel shade in a holiday photo goes unseen.</p>
+    <h3>How JPEG works</h3>
+    <p>JPEG is a good tour of the whole lecture, because its last steps are run-length encoding and Huffman coding:</p>
+    <ol>
+      <li><strong>Change colour space.</strong> Convert RGB to YCbCr: one brightness channel (Y) and two colour channels. Eyes are much more sensitive to brightness detail than to colour detail.</li>
+      <li><strong>Subsample colour.</strong> Usually store colour at half resolution in each direction (called 4:2:0). The colour channels shrink to a quarter of their size, and almost nobody notices. <em>(Lossy.)</em></li>
+      <li><strong>Split into 8×8 blocks.</strong></li>
+      <li><strong>Apply the discrete cosine transform (DCT).</strong> Each block becomes 64 coefficients: one for the average level, the rest for patterns of increasing fineness. In smooth areas most of the energy lands in the first few coefficients. <em>(Lossless in principle.)</em></li>
+      <li><strong>Quantise.</strong> Divide each coefficient by a number from a quantisation table and round. Fine-detail coefficients get large divisors, so most of them round to zero. This is where the quality slider acts: lower quality means bigger divisors. <em>(This is the main lossy step.)</em></li>
+      <li><strong>Zigzag scan.</strong> Read the 64 coefficients from coarse to fine, so the zeros bunch up at the end.</li>
+      <li><strong>Run-length encode the zeros, then Huffman-code the result.</strong> <em>(Lossless, Parts 2 and 5.)</em></li>
+    </ol>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 9 · One JPEG block in 3D</b><span>Drag to turn it, slide to change quality</span></div><div class="pb" data-plate="jpeg"></div>
+    <figcaption class="pn">Each bar is one of the 64 DCT coefficients of an 8×8 block, its height the coefficient's size; the tall corner bar is the block's average brightness. Quantisation flattens the bars that round to zero. The three blocks are synthetic test patterns, and the quantisation table is the standard JPEG luminance table, scaled for quality the way the common libjpeg encoder does it.</figcaption></div></figure>
+  <div class="col">
+    <p>Lossy compression creates redundancy on purpose (all those zeros) so that lossless compression can remove it. The 8×8 "blocky" artefacts you see in a heavily compressed JPEG are the block boundaries showing through.</p>
+    <h3>How MP3 works</h3>
+    <p>MP3 relies on a <strong>psychoacoustic model</strong>, a model of what human hearing can't detect:</p>
+    <ul>
+      <li><strong>Frequency masking</strong>: a loud sound hides quieter sounds at nearby frequencies.</li>
+      <li><strong>Temporal masking</strong>: a loud sound briefly hides quieter sounds just before and after it.</li>
+      <li><strong>Hearing thresholds</strong>: very quiet sounds, and frequencies at the edges of hearing, can be dropped.</li>
+    </ul>
+    <p>The encoder splits audio into frequency bands, spends bits only where the ear will notice, and Huffman-codes the result. CD audio runs at about 1,411 kbit/s, so a 128 kbit/s MP3 is roughly an 11:1 reduction.</p>
+    <h3>Video: LZ77 in two dimensions</h3>
+    <p>Video codecs such as H.264, HEVC and AV1 use the same idea as LZ77, but across frames. Most of a frame is the previous frame shifted slightly. So instead of storing a block of pixels, the encoder stores a <strong>motion vector</strong>, which says "copy the block from this position in the previous frame", plus a small correction. It's a (distance, length) pair for images. Only the occasional keyframe is stored in full, JPEG-style.</p>
+    <h3>Generation loss</h3>
+    <p>Lossy compression compounds. Re-save a JPEG at a lower quality, post it, have someone screenshot it and re-save it, and each round discards more. Lossless formats never degrade, however many times you copy them. Keep master copies in a lossless format and export lossy versions for distribution.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Compression in real systems" data-short="Part 9 · Real systems">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Compression in real systems</h2>
+    <p>In production, the smallest output is rarely the goal. You're trading bytes saved against CPU time, latency and memory, and you have to defend against hostile input.</p></div></div></header>
+  <div class="col">
+    <h3>Benchmark: a 10 MB JSON API response</h3>
+    <p>I generated 40,000 service work-order records as JSON (9.96 MB), the kind of payload a backend returns, and ran ten codec settings on it. Each one was checked to round-trip exactly. Speeds are single-threaded Python bindings on a small 2-core cloud machine, so compare them with each other rather than treating them as absolute.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 10 · Ten codec settings on 9.96 MB of JSON</b><span>Sort by any column</span></div><div class="pb" data-plate="bench"></div>
+    <figcaption class="pn">Speeds use a log scale, because they span more than three orders of magnitude. The work-order records are synthetic, generated for this benchmark.</figcaption></div></figure>
+  <div class="col">
+    <p>What the numbers show:</p>
+    <ul>
+      <li><strong>Every codec shrank this JSON by 80 to 94%.</strong> Repeated field names (<code>"serviceCenter":</code>) and repeated values are exactly what LZ77 eats.</li>
+      <li><strong>The last few percent are very expensive.</strong> Going from gzip -9 (10.5%) to Brotli -11 (7.8%) costs over 100 times more compression time.</li>
+      <li><strong>Decompression stays fast for LZ-family codecs at any level.</strong> zstd -19 compresses at 1.3 MB/s but decompresses at about 1,000 MB/s. That's the encoder/decoder asymmetry from Part 4.</li>
+      <li><strong>gzip -9 barely beats gzip -6</strong> (10.5% vs 10.6%) at 2.5 times the CPU. Defaults exist for a reason.</li>
+      <li><strong>bzip2 compresses best here but decompresses about 40 times slower</strong> than the LZ codecs. It uses a different technique (the Burrows-Wheeler transform) with very different costs.</li>
+    </ul>
+    <h3>Picking a codec</h3>
+    <table>
+      <thead><tr><th>Situation</th><th>Good choice</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Static web assets (JS, CSS, fonts), compressed once at build time</td><td>Brotli -11, with gzip as a fallback</td><td>Pay the compression cost once; every visitor downloads fewer bytes</td></tr>
+        <tr><td>Dynamic API responses, compressed per request</td><td>gzip -6, Brotli -4 to -5, or zstd -3</td><td>Needs to be cheap enough to run on every response</td></tr>
+        <tr><td>Kafka topics, RPC between services, logs in flight</td><td>zstd -3 or LZ4</td><td>High throughput, low latency; Kafka producers support <code>compression.type=zstd</code>, <code>lz4</code>, <code>snappy</code> and <code>gzip</code></td></tr>
+        <tr><td>Cache entries, in-memory data, database pages</td><td>LZ4 or Snappy</td><td>Decompression must be nearly free</td></tr>
+        <tr><td>Archives and backups written once, rarely read</td><td>zstd -19, xz</td><td>Storage cost dominates; CPU time is a one-off</td></tr>
+        <tr><td>Images, video, already-zipped files</td><td>Don't compress again</td><td>Part 7: it won't shrink and you'll waste CPU</td></tr>
+        <tr><td>Payloads under about 1 KB</td><td>Often skip it, or use a trained zstd dictionary</td><td>Headers can outweigh savings; tiny inputs have no history for LZ77 to use</td></tr>
+      </tbody>
+    </table>
+    <h3>How HTTP compression works</h3>
+    <p>The browser lists what it can decode, the server picks one and labels the response:</p>
+<pre data-lang="http">
+GET /api/work-orders HTTP/1.1
+Accept-Encoding: gzip, deflate, br, zstd
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Encoding: br
+Vary: Accept-Encoding
+</pre>
+    <p><code>Vary: Accept-Encoding</code> tells caches and CDNs to store a separate copy per encoding, so a gzip-only client is never sent Brotli. In Node.js the built-in <code>zlib</code> module covers gzip and Brotli:</p>
+<pre data-lang="javascript">
+const zlib = require("node:zlib");
+const body = Buffer.from(JSON.stringify(workOrders));
+const br = zlib.brotliCompressSync(body, {
+  params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },  // per-request: keep it cheap
+});
+</pre>
+    <h3>Zip bombs</h3>
+    <p>The experiment in Part 7 compressed 100 MB of zero bytes to <strong>97,209 bytes</strong>, a ratio of about 1,029:1. DEFLATE's ceiling is roughly 1,032:1, because the longest match is 258 bytes and even the cheapest match costs at least a bit or two. So a 1 MB upload can legally expand to about 1 GB.</p>
+    <p>Attackers push this further:</p>
+    <ul>
+      <li><strong>Nested archives</strong>: zips inside zips. The classic <code>42.zip</code> is about 42 KB and expands to petabytes if a scanner unpacks every layer.</li>
+      <li><strong>Overlapping entries</strong>: a 2019 design by David Fifield points many ZIP directory entries at the same compressed data, reaching enormous sizes without any nesting.</li>
+      <li><strong>HTTP request bodies</strong>: a client sends <code>Content-Encoding: gzip</code> with a tiny body that inflates to gigabytes inside your server.</li>
+    </ul>
+    <p>Defend by <strong>never trusting the declared size</strong> and enforcing limits while you decompress:</p>
+<pre data-lang="python">
+import zlib
+
+def safe_inflate(data: bytes, max_out=50 * 1024 * 1024, chunk=64 * 1024) -&gt; bytes:
+    d = zlib.decompressobj()
+    out = bytearray()
+    buf = data
+    while buf:
+        out += d.decompress(buf, chunk)   # produce at most `chunk` bytes per step
+        if len(out) &gt; max_out:
+            raise ValueError("decompressed size limit exceeded")
+        buf = d.unconsumed_tail
+    out += d.flush()
+    if len(out) &gt; max_out:
+        raise ValueError("decompressed size limit exceeded")
+    return bytes(out)
+</pre>
+    <p>Run against those 97,209 bytes of zeros, this function stops at the 50 MB limit and raises, instead of allocating 100 MB. Also cap the number of archive entries, the nesting depth and the CPU time, and reject entry names containing <code>../</code> (the "zip slip" path traversal bug).</p>
+    <h3>Compression side channels: CRIME and BREACH</h3>
+    <p>Compression leaks information through <strong>length</strong>, even when the data is encrypted. Suppose a response contains both a secret token and some text the attacker controls:</p>
+<pre data-lang="text">
+...csrf_token=7f3a91...   ...search: csrf_token=7f3a9X
+</pre>
+    <p>If the attacker's guess matches more characters of the secret, LZ77 finds a longer match and the encrypted response gets a little shorter. By trying guesses one character at a time and watching response sizes, an attacker can recover the secret.</p>
+    <ul>
+      <li><strong>CRIME</strong> (2012) used this against TLS-level compression. The fix was to disable compression in TLS, and TLS 1.3 removed it entirely.</li>
+      <li><strong>BREACH</strong> (2013) used it against HTTP response compression, which is still everywhere.</li>
+    </ul>
+    <p>Mitigations: don't compress responses that mix secrets with attacker-controlled input, mask CSRF tokens with a fresh random value on every response, and use SameSite cookies so cross-site requests don't carry the victim's session.</p>
+    <h3>A checklist for engineers</h3>
+    <label class="check"><input type="checkbox" data-keep="c1"><span>Measure on <em>your</em> data before choosing a codec.</span></label>
+    <label class="check"><input type="checkbox" data-keep="c2"><span>Skip compression for already-compressed content types (images, video, archives) and tiny payloads.</span></label>
+    <label class="check"><input type="checkbox" data-keep="c3"><span>Use high levels for build-time assets and moderate levels for per-request work.</span></label>
+    <label class="check"><input type="checkbox" data-keep="c4"><span>Set <code>Vary: Accept-Encoding</code> on compressed HTTP responses.</span></label>
+    <label class="check"><input type="checkbox" data-keep="c5"><span>Enforce decompressed-size, entry-count and nesting limits on any untrusted compressed input.</span></label>
+    <label class="check"><input type="checkbox" data-keep="c6"><span>Never compress a secret alongside attacker-controlled data in the same response.</span></label>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="Prediction is compression" data-short="Part 10 · Prediction">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>Prediction is compression</h2>
+    <p>A compressor is a predictor plus a coder. The better you can guess the next symbol, the fewer bits it costs to store. That's why language models, which are trained to predict the next token, turn out to be excellent compressors.</p></div></div></header>
+  <div class="col">
+    <h3>The cost of a symbol is its surprise</h3>
+    <p>With arithmetic coding, a symbol your model gave probability <i>p</i> costs almost exactly log<sub>2</sub>(1/<i>p</i>) bits. So the compressed size of a file is the sum of the model's surprise at each symbol.</p>
+    <table>
+      <thead><tr><th>What the model predicted</th><th>What came next</th><th class="num">Cost</th></tr></thead>
+      <tbody>
+        <tr><td><code>s</code> with 95% probability after <code>compres</code></td><td><code>s</code></td><td class="num">0.07 bits</td></tr>
+        <tr><td><code>s</code> with 50% probability</td><td><code>s</code></td><td class="num">1 bit</td></tr>
+        <tr><td><code>x</code> with 0.1% probability</td><td><code>x</code></td><td class="num">about 10 bits</td></tr>
+      </tbody>
+    </table>
+    <p>A confident, correct prediction is nearly free. A wrong prediction is expensive. Training a model to minimise cross-entropy loss, the standard objective for language models, is literally training it to minimise this cost.</p>
+    <h3>How arithmetic coding turns predictions into bits</h3>
+    <p>Start with the interval from 0 to 1. For each symbol, split the current interval into slices sized by the model's probabilities, and zoom into the slice of the symbol that actually occurred. After the whole message you have a tiny interval, and any number inside it identifies the message. A tiny interval needs many digits to pin down, a wide one needs few, and the width is the product of all the probabilities. That's where log<sub>2</sub>(1/<i>p</i>) per symbol comes from.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 11 · Arithmetic coding, zooming in</b><span>Type a word from A, B, C, D and R</span></div><div class="pb" data-plate="arith"></div>
+    <figcaption class="pn">The model is the letter frequencies of ABRACADABRA: A 5/11, B 2/11, R 2/11, C 1/11, D 1/11. Each row zooms into the slice of the letter that came next. Rare letters take thin slices and cost more bits.</figcaption></div></figure>
+  <div class="col">
+    <p>The decoder runs <strong>the same model</strong> on the symbols decoded so far, rebuilds the same slices and reads the message back. Encoder and decoder only stay in step because they make identical predictions. The model is the shared dictionary from Part 1.</p>
+    <h3>Experiment: more context, better prediction?</h3>
+    <p>I ran a simple adaptive model on the transcript. It predicts each character from counts of what followed the previous <i>k</i> characters so far, and learns as it goes, so a decoder could mirror it exactly. The bars show the ideal compressed size it would give:</p>
+    <div class="bars" data-plate="ctx" style="margin:1.4em 0 1.8em"></div>
+    <p>One character of context helps a lot. Then it gets <em>worse</em>. With only 14,000 characters, most 3- and 4-character contexts have been seen once or never, so the model is guessing from almost no evidence. Good context-mixing compressors (PPM, PAQ, cmix) blend many context lengths and weigh them by how well each has been predicting. A pretrained language model solves the problem differently: it has already learned what follows what from billions of words before it sees your file.</p>
+    <h3>Language models as compressors</h3>
+    <p>In the 2023 paper <a href="https://arxiv.org/abs/2309.10668">Language Modeling Is Compression</a>, DeepMind researchers paired the Chinchilla 70B language model with an arithmetic coder. It compressed ImageNet image patches to 43.4% of their raw size, against 58.5% for PNG, and LibriSpeech audio to 16.4%, against 30.3% for FLAC, even though it was trained mostly on text.</p>
+    <p>There's an important catch. The decoder needs the same model, so a fair comparison counts the model's size too. A 70-billion-parameter model is around 140 GB, which swamps the savings on any realistic file. Neural compression only wins on total size when the model is small relative to the data, or when the model is already shared by everyone, the way Brotli's built-in dictionary is.</p>
+    <h3>The Hutter Prize</h3>
+    <p>The <a href="https://www.hutter1.net/prize/index.htm">Hutter Prize</a> turns this into a contest. Entrants must losslessly compress enwik9, a fixed 1 GB slice of Wikipedia, and the size of the decompressor counts toward the score. The fund is €500,000, paid out in proportion to each improvement, and the record is about 110 MB. The organisers' premise is the one this part makes: to compress human knowledge well, a program has to model it well.</p>
+    <h3>What AI could change</h3>
+    <ul>
+      <li><strong>Learned codecs for images and video</strong> already rival hand-designed ones like JPEG in quality per bit, at the cost of much heavier decoding.</li>
+      <li><strong>Domain models</strong>: a small model trained on one company's logs or telemetry could beat general-purpose codecs on exactly that data, much like a trained zstd dictionary.</li>
+      <li><strong>Generative "compression"</strong>: store a short description and let a model regenerate something similar. That's lossy in a new way: the result is plausible rather than faithful, which is a hazard for anything that must be exact.</li>
+    </ul>
+    <p>The principle hasn't changed since Shannon: to compress something, you have to understand its patterns. Better models just find more of them.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Summary, exercises and reading" data-short="Summary and exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Summary</h2>
+    <p>Every compressor is a model of what's likely, plus a way to charge fewer bits for the likely cases. When the model fits the data, files shrink. When it doesn't, they stay the same size or grow, and the pigeonhole principle guarantees some inputs always will.</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Technique</th><th>Redundancy it removes</th><th>Where you meet it</th></tr></thead>
+      <tbody>
+        <tr><td>Run-length encoding</td><td>Runs of one value</td><td>Fax, TIFF, JPEG's zero runs, Parquet columns</td></tr>
+        <tr><td>Dictionary coding</td><td>Repeated phrases</td><td>LZW in GIF, Brotli's static dictionary, zstd dictionaries</td></tr>
+        <tr><td>LZ77</td><td>Anything repeated within the window</td><td>ZIP, gzip, PNG, zstd, Brotli, LZ4</td></tr>
+        <tr><td>Huffman coding</td><td>Skewed symbol frequencies</td><td>DEFLATE, JPEG, MP3</td></tr>
+        <tr><td>Arithmetic coding and ANS</td><td>Skewed frequencies, with fractional bits</td><td>zstd, modern video, neural compressors</td></tr>
+        <tr><td>Lossy transforms and quantisation</td><td>Detail people can't perceive</td><td>JPEG, MP3, AAC, H.264, AV1</td></tr>
+      </tbody>
+    </table>
+    <h3>Five things to remember</h3>
+    <ol>
+      <li>Compression finds a shorter description of the same information. It works only because real data is redundant.</li>
+      <li>DEFLATE (inside ZIP and gzip) is LZ77 to remove repetition, followed by Huffman coding to remove skew.</li>
+      <li>No lossless compressor shrinks every file. Random and already-compressed data won't shrink.</li>
+      <li>Lossy compression discards what humans won't notice, then compresses the rest losslessly.</li>
+      <li>Better prediction means better compression, which is why AI and compression are closely linked.</li>
+    </ol>
+
+    <h3>Exercises</h3>
+    <p>Try each one before opening its solution.</p>
+    <div class="ex"><p><strong>1. Run-length encoding.</strong> Encode <code>WWWWBBBBBBWWWWWWWWWWB</code> as text-style RLE. How many characters do you save?</p>
+      <details class="sol"><summary>Show the solution</summary><p><code>4W6B10W1B</code>: 9 characters instead of 21, a saving of 12.</p></details></div>
+    <div class="ex"><p><strong>2. LZ77 decoding.</strong> Decode the tokens <code>l a (2,5)</code>.</p>
+      <details class="sol"><summary>Show the solution</summary><p><code>lalalal</code>. Start with <code>la</code>. The match says "go back 2 and copy 5", one character at a time: l, a, l, a, l. The copy overlaps its own output, just like <code>ABCABCABC</code> in Part 4.</p></details></div>
+    <div class="ex"><p><strong>3. Huffman coding.</strong> Build a Huffman code for <code>MISSISSIPPI</code> (M = 1, I = 4, S = 4, P = 2). How many bits does the word take? Compare with a fixed-length code and with the entropy.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Merge M (1) + P (2) = 3. Merge that with I (4) = 7. Merge with S (4) = 11. Code lengths: S = 1, I = 2, P = 3, M = 3, so the word takes 4×1 + 4×2 + 2×3 + 1×3 = <strong>21 bits</strong>. A fixed code needs 2 bits for 4 symbols, so 22 bits. The entropy is about 1.82 bits per symbol, or about 20.0 bits for the word. Merging M+P with S instead of I gives a different tree with the same 21-bit total. Check it in Plate 4.</p></details></div>
+    <div class="ex"><p><strong>4. The pigeonhole principle.</strong> Prove that no lossless compressor can shrink every 1 KB file by at least one byte.</p>
+      <details class="sol"><summary>Show the solution</summary><p>A 1 KB file is 8,192 bits, so there are 2<sup>8192</sup> of them. Files of 1,023 bytes or fewer number 2<sup>0</sup> + 2<sup>8</sup> + … + 2<sup>8184</sup>, which is less than 2<sup>8192</sup>. There aren't enough shorter files to give every input its own output, so two inputs would share one and decompression would fail.</p></details></div>
+    <div class="ex"><p><strong>5. The window limit.</strong> Part 6 showed that <code>.tar.gz</code> packs two identical 14 KB files into barely more than one. I tried the same with two identical 100 KB files of random bytes. Predict the result for gzip, xz and zstd -19.</p>
+      <details class="sol"><summary>Show the solution</summary><p>gzip gave <strong>200,071 bytes</strong>: no saving at all. The second copy starts 100 KB after the first, beyond DEFLATE's 32 KB window, so LZ77 can't see it. xz gave 100,704 bytes and zstd -19 gave 100,088 bytes, because both use windows of megabytes and turn the whole second copy into a few long matches. Window size matters as much as cleverness.</p></details></div>
+    <div class="ex"><p><strong>6. Systems design.</strong> A mobile app calls an API that returns about 200 KB of JSON per request at 5,000 requests per second. Separately, the same service writes 2 TB of logs a day that are kept for a year and rarely read. Choose a codec for each and justify it.</p>
+      <details class="sol"><summary>Show the solution</summary><p>API: a cheap per-request setting such as gzip -6, Brotli 4 to 5 or zstd -3, negotiated with <code>Accept-Encoding</code>. At 5,000 requests per second, Brotli -11's compression speed from Part 9 would need thousands of CPU cores. Logs: zstd at a high level, or xz, for archives. Write-once, read-rarely data justifies slow compression, and zstd still decompresses quickly when someone does need the logs. Measure on your real data before deciding.</p></details></div>
+    <div class="ex"><p><strong>7. Security.</strong> A page shows the user's search query and, elsewhere in the same HTTPS response, a CSRF token. Why is compressing this response risky, and what are two fixes?</p>
+      <details class="sol"><summary>Show the solution</summary><p>This is the BREACH setup. An attacker who can make the victim's browser send chosen queries watches the encrypted response size. A guess that matches the token gives a longer LZ77 match and a slightly smaller response, so the token leaks one character at a time. Fixes: mask the token with a fresh random value on every response, don't compress responses that mix secrets with reflected input, and use SameSite cookies.</p></details></div>
+
+    <h3>Further reading</h3>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2309.10668">Language Modeling Is Compression</a>, Delétang et al., 2023: the paper behind Part 10.</li>
+      <li><a href="https://www.hutter1.net/prize/index.htm">The Hutter Prize</a>: rules, current record and the argument that compression measures intelligence.</li>
+      <li>RFC 1951, <em>DEFLATE Compressed Data Format Specification</em> (1996): short and readable, and enough to write your own decoder.</li>
+      <li>Claude Shannon, <em>A Mathematical Theory of Communication</em> (1948): where entropy and the source coding theorem come from.</li>
+      <li>David Huffman, <em>A Method for the Construction of Minimum-Redundancy Codes</em> (1952).</li>
+      <li>Jacob Ziv and Abraham Lempel, <em>A Universal Algorithm for Sequential Data Compression</em> (1977).</li>
+      <li>PKWARE's ZIP <code>APPNOTE.TXT</code>: the official description of the ZIP file layout.</li>
+    </ul>
+    <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">The benchmarks and examples in this lecture were run in Python 3 with zlib, bz2, lzma, zstandard, brotli and lz4 on 13 December 2026.</p>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>That's the whole book.</h2><p>Mark it finished to shelve it with a ribbon, or go back to the library.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#system-design">Back to the System Design shelf</a></div>
+  </div><div class="ft"></div></div>
+</section>

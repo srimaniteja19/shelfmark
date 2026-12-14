@@ -1,0 +1,332 @@
+<div class="cover-art" data-plate="cover" aria-label="An OrderPlaced event fanning out from a broker to three services"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Lecture overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">In an event-driven system, services stop calling each other to say "do this" and start announcing "this happened". Whoever cares, listens. That one change removes waiting and coupling, and brings a new set of problems you have to design for.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">The opening puzzle</h3>
+      <p>When you request a ride, dozens of things must happen: match a driver, notify them, start pricing, update the map, record the trip, alert fraud checks. If the ride service had to call each of those services in turn and wait for every answer, one slow service would stall your request, and every new feature would mean changing the ride service again. Companies like Uber build around events instead: the ride service announces what happened, and the rest of the system reacts.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain why chains of synchronous calls get slower and less reliable as they grow, with the arithmetic.</li>
+        <li>Tell an event from a command, and name events properly.</li>
+        <li>Describe publish/subscribe and what a broker like Kafka, RabbitMQ or EventBridge does.</li>
+        <li>Choose between thin and fat events, and between choreography and orchestration.</li>
+        <li>Build consumers that survive at-least-once delivery: idempotency, retries and dead letter queues.</li>
+        <li>Keep related events in order with partition keys.</li>
+        <li>Solve the dual-write problem with the transactional outbox.</li>
+        <li>Live with eventual consistency, trace a request across services, and know when a direct call is still the right tool.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">Seven plates simulate the patterns in this lecture: you can slow services down, crash them, duplicate deliveries and shuffle partitions, then watch what breaks. The simulations are illustrations with made-up timings, but the arithmetic in the text is exact.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Calling everyone</td><td>Synchronous chains add latency and multiply failure</td></tr>
+        <tr><td>2</td><td>Events</td><td>Immutable facts, named in the past tense</td></tr>
+        <tr><td>3</td><td>Publish/subscribe</td><td>A broker fans one event out to every subscriber</td></tr>
+        <tr><td>4</td><td>One order, end to end</td><td>Synchronous where you must, asynchronous where you can</td></tr>
+        <tr><td>5</td><td>Thin vs fat events</td><td>How much data an event carries</td></tr>
+        <tr><td>6</td><td>Choreography vs orchestration</td><td>Who coordinates a multi-step process</td></tr>
+        <tr><td>7</td><td>Delivery guarantees</td><td>At-least-once, idempotency, dead letter queues</td></tr>
+        <tr><td>8</td><td>Ordering</td><td>Partitions and partition keys</td></tr>
+        <tr><td>9</td><td>The outbox pattern</td><td>Saving data and event in one transaction</td></tr>
+        <tr><td>10</td><td>Living with events</td><td>Eventual consistency, tracing, when not to use events</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="The problem with calling everyone" data-short="Part 1 · Calling everyone">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>The problem with calling everyone</h2>
+    <p>In a request/response design, the order service calls inventory, payment and email directly, one after another, and waits for each. Latency adds up, failures multiply, and every new listener means changing the caller.</p></div></div></header>
+  <div class="col">
+    <h3>Three problems</h3>
+    <ul>
+      <li><strong>Latency adds.</strong> The customer waits for the sum of every call. If inventory takes 80 ms, payment 300 ms and email 900 ms, the order takes at least 1.28 seconds, and the email, which the customer doesn't need right now, is 70% of the wait.</li>
+      <li><strong>Availability multiplies.</strong> If each service is up 99.9% of the time and the order needs all three, the order succeeds only 0.999 × 0.999 × 0.999 = 99.7% of the time. With ten services in the chain, 0.999<sup>10</sup> ≈ 99.0%: about 7 hours of failed orders a month instead of 43 minutes.</li>
+      <li><strong>Coupling grows.</strong> When analytics, fraud detection and a loyalty programme all want to know about orders, someone edits, tests and redeploys the order service three more times. The order service ends up knowing about everyone.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Calling everyone vs announcing once</b><span>Slow a service down, or take one out</span></div><div class="pb" data-plate="sync"></div>
+    <figcaption class="pn">The same order handled two ways. Timings are illustrative. In the event-driven version, payment stays synchronous because an order can't be confirmed without it; everything else reacts afterwards.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Events: facts in the past tense" data-short="Part 2 · Events">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Events: facts in the past tense</h2>
+    <p>An event is a record that something has already happened. Because it's a fact about the past, it can't be changed or refused, and it is named in the past tense.</p></div></div></header>
+  <div class="col">
+    <h3>Events, commands and queries</h3>
+    <table>
+      <thead><tr><th>Message</th><th>Example</th><th>Meaning</th><th>Who receives it</th></tr></thead>
+      <tbody>
+        <tr><td>Event</td><td><code>OrderPlaced</code></td><td>This happened. Not a request.</td><td>Anyone who subscribes; the sender doesn't know who</td></tr>
+        <tr><td>Command</td><td><code>ChargeCard</code></td><td>Please do this; I expect a result</td><td>One specific service, which may refuse</td></tr>
+        <tr><td>Query</td><td><code>GetOrderStatus</code></td><td>Tell me something; change nothing</td><td>One specific service</td></tr>
+      </tbody>
+    </table>
+    <p>The naming matters because it fixes the direction of responsibility. A command makes the sender depend on the receiver. An event makes receivers depend on the sender's facts, and the sender depends on no one.</p>
+    <h3>What an event looks like</h3>
+<pre data-lang="text">
+{
+  "eventId":       "evt_01JF8Q2W6N",          // unique, for de-duplication
+  "type":          "OrderPlaced",              // past tense
+  "version":       2,                          // schema version
+  "occurredAt":    "2026-12-13T19:44:05Z",
+  "correlationId": "req_7f3a91",               // follows the whole request
+  "orderId":       "ord_5521",
+  "customerId":    "cus_118",
+  "total":         { "amount": 4799, "currency": "USD" },
+  "items":         [{ "sku": "BRK-PAD-F", "qty": 2 }]
+}
+</pre>
+    <ul>
+      <li><strong>Immutable</strong>: you never edit an event. If something changes, publish a new one, such as <code>OrderCancelled</code>.</li>
+      <li><strong>Unique ID</strong>: lets consumers spot duplicates (Part 7).</li>
+      <li><strong>Versioned schema</strong>: consumers you've never met depend on the shape. Add fields; don't rename or remove them. Teams often enforce this with a schema registry.</li>
+      <li><strong>Correlation ID</strong>: carried from event to event so one customer request can be traced across every service (Part 10).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Publish/subscribe and the broker" data-short="Part 3 · Publish/subscribe">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Publish/subscribe and the broker</h2>
+    <p>Producers publish events to a broker. Consumers subscribe to the events they care about. The broker receives, stores and delivers, fanning one event out to every subscriber.</p></div></div></header>
+  <div class="col">
+    <p>The producer doesn't know or care who is listening. Adding a new consumer means subscribing it to the topic. The producer's code doesn't change, it isn't redeployed, and it doesn't slow down.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Fan-out</b><span>Publish, then add consumers</span></div><div class="pb" data-plate="fanout"></div>
+    <figcaption class="pn">Each subscriber gets its own copy and reads at its own pace. Watch the producer's counter: adding consumers never changes it.</figcaption></div></figure>
+  <div class="col">
+    <h3>Three real brokers</h3>
+    <table>
+      <thead><tr><th>Broker</th><th>Model</th><th>Good at</th></tr></thead>
+      <tbody>
+        <tr><td>Apache Kafka</td><td>A durable, append-only log split into partitions. Consumers track their own position (offset) and can re-read history.</td><td>High throughput, replay, ordering per partition, streaming pipelines</td></tr>
+        <tr><td>RabbitMQ</td><td>Queues and exchanges. The broker routes messages and removes them once acknowledged.</td><td>Flexible routing, task queues, per-message acknowledgement</td></tr>
+        <tr><td>AWS EventBridge</td><td>A managed event bus with rules that match events and route them to targets such as Lambda or SQS.</td><td>Serverless AWS systems, SaaS integrations, no brokers to run</td></tr>
+      </tbody>
+    </table>
+    <p>On AWS, SNS (fan-out) feeding SQS queues (one per consumer) is another common way to get the same publish/subscribe shape, with each team owning its own queue.</p>
+    <h3>Consumer groups</h3>
+    <p>Fan-out gives every <em>service</em> a copy. Within one service you usually run several instances to share the load. Kafka's consumer groups handle this: each group gets every event, but within a group each partition is read by only one instance. Inventory might run six instances and email two, all reading the same topic.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="One order, end to end" data-short="Part 4 · One order">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>One order, end to end</h2>
+    <p>Event-driven doesn't mean everything is asynchronous. Keep the steps the customer must wait for synchronous, and announce the rest.</p></div></div></header>
+  <div class="col">
+    <ol>
+      <li><strong>The order service saves the order</strong> in its own database.</li>
+      <li><strong>Payment is taken synchronously.</strong> The order can't be confirmed if payment fails, so the customer waits for this one answer.</li>
+      <li><strong>The order service publishes <code>OrderPlaced</code>.</strong></li>
+      <li><strong>The customer sees the confirmation</strong> right away.</li>
+      <li><strong>The broker delivers the event</strong> to inventory, email and shipping. Each reacts in parallel, at its own pace, and may publish its own events (<code>StockReserved</code>, <code>ShipmentCreated</code>).</li>
+    </ol>
+    <p>Run Plate 1 again with this in mind. In the event-driven version, the customer's wait is the order write plus payment. Slowing the email service, or taking it down entirely, no longer affects them. The email simply goes out when the service recovers, because the broker kept the event.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Thin events and fat events" data-short="Part 5 · Thin vs fat events">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Thin events and fat events</h2>
+    <p>How much should an event carry? Just an ID, so consumers fetch the details, or everything they need, so they never have to ask?</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th></th><th>Thin event (event notification)</th><th>Fat event (event-carried state transfer)</th></tr></thead>
+      <tbody>
+        <tr><td>Carries</td><td>Little more than an ID: <code>{"type":"OrderPlaced","orderId":"ord_5521"}</code></td><td>The data consumers need: customer, items, totals, address</td></tr>
+        <tr><td>Consumers</td><td>Call back to the producer for details</td><td>Work from the event alone</td></tr>
+        <tr><td>If the producer is down</td><td>Consumers are stuck</td><td>Consumers keep working</td></tr>
+        <tr><td>Coupling</td><td>Back again, through the callback API</td><td>Through the event schema only</td></tr>
+        <tr><td>Costs</td><td>A burst of callbacks after every event</td><td>Bigger messages; data may be stale or sensitive</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Thin vs fat, with the producer down</b><span>Toggle the producer</span></div><div class="pb" data-plate="thinfat"></div>
+    <figcaption class="pn">Three consumers handle the same order. With a thin event they each need the order service to answer; with a fat event they don't.</figcaption></div></figure>
+  <div class="col">
+    <p>Most systems land in between: carry the fields consumers commonly need, and keep sensitive data (card numbers, full addresses) out of widely shared events.</p>
+    <h3>Event sourcing is a different thing</h3>
+    <p>Event-driven architecture uses events to <em>communicate</em> between services. <strong>Event sourcing</strong> uses events to <em>store</em> state: the log of events is the database, and the current state of an account or order is rebuilt by replaying its events. You can do either without the other. Event sourcing gives you a perfect audit trail and the ability to rebuild views, at the cost of more complex queries and schema evolution. It's often paired with CQRS, which keeps separate models for writing and reading.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Choreography vs orchestration" data-short="Part 6 · Choreography vs orchestration">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Choreography vs orchestration</h2>
+    <p>A multi-step process, like taking an order through payment, stock, shipping and notification, needs coordination. Either each service reacts to the previous step's event, or a coordinator tells each service what to do.</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Choreography</strong>: no coordinator. Each service listens for an event, does its job and publishes the next event. Like dancers who each know their part.</li>
+      <li><strong>Orchestration</strong>: a central coordinator calls each service in turn, tracks which steps are done and decides what happens next. Like a conductor.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · The same process, two ways</b><span>Run it, then make a step fail</span></div><div class="pb" data-plate="choreo"></div>
+    <figcaption class="pn">When a step fails, earlier steps must be undone with compensating actions: refund the payment, release the stock. This is the saga pattern. Notice where the undo logic lives in each style.</figcaption></div></figure>
+  <div class="col">
+    <table>
+      <thead><tr><th></th><th>Choreography</th><th>Orchestration</th></tr></thead>
+      <tbody>
+        <tr><td>Coupling</td><td>Loose: services only know events</td><td>The orchestrator knows every step</td></tr>
+        <tr><td>Following the flow</td><td>Hard: the process exists only as a chain of reactions spread across services</td><td>Easy: the whole process is written in one place</td></tr>
+        <tr><td>Failure handling</td><td>Each service reacts to failure events and compensates itself</td><td>The orchestrator runs the compensations</td></tr>
+        <tr><td>Single point of logic</td><td>None</td><td>The orchestrator, which must be highly available</td></tr>
+        <tr><td>Best for</td><td>Simple flows, many independent reactions</td><td>Long, branching, business-critical workflows</td></tr>
+      </tbody>
+    </table>
+    <p>Real systems use both. Uber's services react to each other's events on Kafka, while Uber built <strong>Cadence</strong>, an open-source workflow orchestrator, to run its long multi-step processes; Cadence's creators later started <strong>Temporal</strong> from it. Netflix built its <strong>Conductor</strong> orchestrator after finding that choreography became harder to manage and reason about as its workflows grew. AWS offers the same idea as Step Functions.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Delivery guarantees and idempotency" data-short="Part 7 · Idempotency">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Delivery guarantees and idempotency</h2>
+    <p>Most brokers deliver at least once. After a timeout or a crash, the same event can arrive again. Consumers must be idempotent: processing an event twice has the same effect as processing it once.</p></div></div></header>
+  <div class="col">
+    <h3>Three guarantees</h3>
+    <table>
+      <thead><tr><th>Guarantee</th><th>What can happen</th><th>When it's acceptable</th></tr></thead>
+      <tbody>
+        <tr><td>At most once</td><td>Events can be lost, never duplicated</td><td>Metrics and telemetry where a gap doesn't matter</td></tr>
+        <tr><td>At least once</td><td>Events are never lost, sometimes duplicated</td><td>The usual default; pair it with idempotent consumers</td></tr>
+        <tr><td>Exactly once</td><td>Each event's effect happens once</td><td>Only within a closed system; Kafka offers it for read-process-write inside Kafka, but side effects elsewhere still need idempotency</td></tr>
+      </tbody>
+    </table>
+    <p>Why duplicates happen: a consumer processes an event, then crashes before acknowledging it. The broker never got the acknowledgement, so it delivers the event again. From the broker's side, re-delivering is the only safe choice.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Duplicates, retries and a dead letter queue</b><span>Deliver 100 payments, with failures</span></div><div class="pb" data-plate="idem"></div>
+    <figcaption class="pn">A payment consumer receives 100 PaymentRequested events over an unreliable network. A naive consumer charges every delivery; an idempotent one records each event ID it has handled. A poison event that always fails moves to the dead letter queue after its retries.</figcaption></div></figure>
+  <div class="col">
+    <h3>Making a consumer idempotent</h3>
+<pre data-lang="python">
+def handle(event, db):
+    with db.transaction():
+        # The insert fails if this event ID was already processed.
+        if not db.insert_if_absent("processed_events", event["eventId"]):
+            return                                  # duplicate: do nothing
+        db.charge(event["customerId"], event["amount"])
+    # acknowledge only after the transaction commits
+</pre>
+    <p>The record of handled IDs and the effect itself must commit in the same transaction. Otherwise a crash between them brings back the original problem. Some operations are naturally idempotent, such as "set status to shipped". Others, such as "add $10", need the ID check.</p>
+    <h3>Retries and dead letter queues</h3>
+    <p>When processing fails, retry with exponential backoff (1 s, 2 s, 4 s…), because many failures are temporary. But an event that can never succeed, say with a malformed payload, would block its partition forever. After a set number of attempts, move it to a <strong>dead letter queue (DLQ)</strong>, alert someone, and carry on with the next event. Fix the cause, then replay the DLQ.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Ordering, partitions and keys" data-short="Part 8 · Ordering">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Ordering, partitions and keys</h2>
+    <p>Kafka only guarantees order within a partition. Events that must stay in order, such as everything for one user or one order, must share a partition key so they land in the same partition.</p></div></div></header>
+  <div class="col">
+    <p>A topic is split into partitions so it can be read in parallel. The producer picks a partition by hashing the event's key: same key, same partition, every time. Within a partition, events are stored and read in the order they were written. Across partitions there's no ordering at all, because different consumers read them at different speeds.</p>
+    <p>Imagine <code>OrderPlaced</code>, <code>OrderPaid</code> and <code>OrderCancelled</code> for the same order landing in different partitions. A consumer might see the cancellation before the order exists, and either crash or apply it to nothing.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Partition by key, or not</b><span>Send events, compare the keys</span></div><div class="pb" data-plate="parts"></div>
+    <figcaption class="pn">Four users each produce a numbered sequence of events. Three partitions are consumed at different speeds. An out-of-order delivery is any event that arrives before an earlier event for the same user.</figcaption></div></figure>
+  <div class="col">
+    <h3>Choosing the key</h3>
+    <ul>
+      <li>Key by the entity whose history must stay in order: user ID, order ID, account ID.</li>
+      <li>Watch for <strong>hot keys</strong>: one very active customer puts all their traffic on one partition, which caps throughput for that key.</li>
+      <li>Changing the number of partitions changes where keys hash to, which can break ordering during the change. Choose a generous partition count up front.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="The dual-write problem and the outbox" data-short="Part 9 · Outbox pattern">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>The dual-write problem and the outbox</h2>
+    <p>The order service writes to its database and then publishes an event. If the write succeeds and the publish fails, nobody hears about the order. The outbox pattern makes both happen together, or neither.</p></div></div></header>
+  <div class="col">
+    <p>Writing to two systems, a database and a broker, can't be made atomic directly. Every ordering has a failure mode:</p>
+    <ul>
+      <li><strong>Write, then publish</strong>: crash in between and the event is lost. The order exists; inventory, email and shipping never hear of it.</li>
+      <li><strong>Publish, then write</strong>: crash in between and the event describes an order that doesn't exist.</li>
+    </ul>
+    <h3>The transactional outbox</h3>
+    <ol>
+      <li>In <strong>one database transaction</strong>, insert the order and insert the event into an <code>outbox</code> table.</li>
+      <li>A separate <strong>relay</strong> reads new rows from the outbox and publishes them to the broker.</li>
+      <li>After the broker confirms, the relay marks the row as sent.</li>
+    </ol>
+<pre data-lang="python">
+with db.transaction():
+    db.insert("orders", order)
+    db.insert("outbox", {"eventId": new_id(), "type": "OrderPlaced",
+                          "payload": order_json, "sent": False})
+# a separate relay process:
+for row in db.select("outbox", sent=False, order_by="id"):
+    broker.publish(topic="orders", key=row.orderId, value=row.payload)
+    db.update("outbox", row.id, sent=True)
+</pre>
+    <p>If the relay crashes after publishing but before marking the row, it publishes again on restart. The outbox gives you at-least-once, never lost, which is exactly why consumers need to be idempotent. Instead of polling, the relay can tail the database's change log with change data capture (Debezium is a common choice).</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · Lost events, with and without an outbox</b><span>Place 200 orders with crashes</span></div><div class="pb" data-plate="outbox"></div>
+    <figcaption class="pn">Each order has a chance that the process crashes between the database write and the publish. Without an outbox, those events are gone. With one, the relay finds them on restart.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="Living with events" data-short="Part 10 · Living with events">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>Living with events</h2>
+    <p>Event-driven systems trade immediate consistency and easy debugging for decoupling and resilience. Plan for both costs from the start.</p></div></div></header>
+  <div class="col">
+    <h3>Eventual consistency</h3>
+    <p>Consumers update a little after the producer, so for a moment different services disagree: the order exists, but the stock count hasn't dropped yet. Design for it. Show "processing" states in the UI, make reads that must be current go to the owning service, and avoid business rules that assume every service is in sync at every instant.</p>
+    <h3>Tracing</h3>
+    <p>A single request can now hop through a dozen services and brokers. Attach a <strong>correlation ID</strong> when the request enters the system and copy it into every event and log line it causes. Distributed tracing tools such as OpenTelemetry build on the same idea, so you can see one order's whole journey.</p>
+    <h3>When a direct call is better</h3>
+    <ul>
+      <li>The caller needs the answer before it can continue: payment authorisation, checking a password, a price quote.</li>
+      <li>The operation is a query, not a fact: "what's the order status?"</li>
+      <li>The system is small and simple enough that a broker adds more moving parts than it removes.</li>
+    </ul>
+    <h3>Recap</h3>
+    <table>
+      <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Event</td><td>A past-tense, immutable record of something that happened</td></tr>
+        <tr><td>Event broker</td><td>Receives events from producers and delivers them to consumers</td></tr>
+        <tr><td>Publish/subscribe</td><td>The broker fans one event out to every subscriber</td></tr>
+        <tr><td>Idempotent consumer</td><td>Gets the same result whether it processes an event once or many times</td></tr>
+        <tr><td>Partition key</td><td>Keeps events that must stay in order in the same partition</td></tr>
+        <tr><td>Outbox pattern</td><td>Saves the data and the event in one transaction; a relay publishes the event</td></tr>
+        <tr><td>Dead letter queue</td><td>Where an event goes after it keeps failing, so it doesn't block the rest</td></tr>
+        <tr><td>Choreography / orchestration</td><td>No coordinator vs a central coordinator for a multi-step process</td></tr>
+        <tr><td>Eventual consistency</td><td>Services briefly disagree until consumers catch up</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Name it.</strong> Which of these are events, and which are commands? <code>SendWelcomeEmail</code>, <code>PaymentCaptured</code>, <code>ReserveStock</code>, <code>DriverAssigned</code>, <code>UpdateAddress</code>.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Events: <code>PaymentCaptured</code> and <code>DriverAssigned</code>, past-tense facts. Commands: <code>SendWelcomeEmail</code>, <code>ReserveStock</code> and <code>UpdateAddress</code>, requests to one service. The event version of the last would be <code>AddressChanged</code>.</p></details></div>
+    <div class="ex"><p><strong>2. Availability.</strong> A checkout calls five services in sequence, each available 99.95% of the time. What is the checkout's availability? About how many minutes of failed checkouts is that in a 30-day month?</p>
+      <details class="sol"><summary>Show the solution</summary><p>0.9995<sup>5</sup> ≈ 0.99750, so 99.75%. The failing 0.25% of 43,200 minutes is about 108 minutes a month, compared with about 22 minutes for a single 99.95% service.</p></details></div>
+    <div class="ex"><p><strong>3. Idempotent or not?</strong> Which of these handlers are safe to run twice? (a) set order status to SHIPPED; (b) add 100 loyalty points; (c) send a push notification; (d) upsert the customer's address.</p>
+      <details class="sol"><summary>Show the solution</summary><p>(a) and (d) are naturally idempotent: running them again leaves the same state. (b) and (c) aren't: a duplicate adds 200 points or sends two notifications. Guard them with a processed-event-ID check in the same transaction as the effect (for (c), record the ID before or atomically with sending).</p></details></div>
+    <div class="ex"><p><strong>4. Pick the key.</strong> A ride-hailing topic carries <code>TripRequested</code>, <code>DriverAssigned</code>, <code>TripStarted</code> and <code>TripCompleted</code>. What should the partition key be, and why not the driver ID?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The trip ID: these events describe one trip's lifecycle and must be processed in order. Driver ID would keep a driver's trips in order but <code>TripRequested</code> has no driver yet, and a very busy driver could become a hot key. If you also need per-driver ordering, publish driver-centric events to a separate topic keyed by driver.</p></details></div>
+    <div class="ex"><p><strong>5. Spot the bug.</strong> A service does <code>db.save(order)</code> and then <code>kafka.send("orders", event)</code>. In production, about 1 in 10,000 orders never ships. What's happening and how do you fix it?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The dual-write problem: occasionally the process crashes, restarts or times out between the save and the send, so the event is lost. Fix it with a transactional outbox (or change data capture on the orders table), plus idempotent consumers to handle the duplicates the relay may produce.</p></details></div>
+    <div class="ex"><p><strong>6. Choose the style.</strong> A loan application goes through identity checks, credit scoring, manual review for some cases, offer generation and signature, and can take days. Choreography or orchestration?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Orchestration. The process is long-running, branches (manual review), needs timeouts and human steps, and someone will ask "where is application 42?". A workflow engine such as Temporal, Cadence, Conductor or Step Functions keeps the state and the logic in one visible place. Individual steps can still publish events for other systems to react to.</p></details></div>
+
+    <h3>Further reading</h3>
+    <ul>
+      <li>Martin Fowler, <em>What do you mean by "Event-Driven"?</em> (2017): event notification, event-carried state transfer, event sourcing and CQRS, told apart.</li>
+      <li>Chris Richardson, the transactional outbox and saga patterns on microservices.io.</li>
+      <li>Martin Kleppmann, <em>Designing Data-Intensive Applications</em> (2017), chapters 11 and 12 on streams and logs.</li>
+      <li>The Apache Kafka documentation on partitions, consumer groups and delivery semantics.</li>
+      <li>Netflix Technology Blog, <em>Netflix Conductor: A microservices orchestrator</em> (2016).</li>
+      <li>Uber's Cadence project and the Temporal documentation on durable workflows.</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>That's the whole book.</h2><p>Mark it finished to shelve it with a ribbon, or go back to the library.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#system-design">Back to the System Design shelf</a></div>
+  </div><div class="ft"></div></div>
+</section>

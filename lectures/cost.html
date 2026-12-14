@@ -1,0 +1,215 @@
+<div class="cover-art" data-plate="cover" aria-label="A request's tokens stacked as a bill, with the cached part shrinking"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">A prototype that costs two cents a request is a rounding error. The same product with a million users is a line on the company's profit and loss statement. This module is about the money and the milliseconds: what a request costs and where the tokens go, two kinds of caching, cost per user, what makes responses feel fast, and the serving tricks (speculative decoding, batching, quantisation) and overload defences that make models cheaper and faster to run.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Break a request's cost into its parts and set a token budget.</li>
+        <li>Use prompt caching and semantic caching, and know the risks of each.</li>
+        <li>Estimate cost per user, and spot the heavy users who break the plan.</li>
+        <li>Explain what drives time to first token and output speed.</li>
+        <li>Explain speculative decoding, request batching and quantisation.</li>
+        <li>Protect a service under overload with backpressure and load shedding.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Token budgets and prompt caching</td><td>Know where every token goes; stop paying full price for the same prefix</td></tr>
+        <tr><td>2</td><td>Semantic caching</td><td>Reuse answers to questions that mean the same thing</td></tr>
+        <tr><td>3</td><td>Cost per query and per user</td><td>Averages hide the users who cost the most</td></tr>
+        <tr><td>4</td><td>Time to first token</td><td>What makes a response feel fast</td></tr>
+        <tr><td>5</td><td>Speculative decoding</td><td>A small model guesses; the big one checks</td></tr>
+        <tr><td>6</td><td>Request batching</td><td>Serve many users in each step of the GPU</td></tr>
+        <tr><td>7</td><td>Quantisation</td><td>Fewer bits per weight, smaller and faster models</td></tr>
+        <tr><td>8</td><td>Backpressure and load shedding</td><td>Say no early so you can say yes to the rest</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Token budgets and prompt caching" data-short="Part 1 · Budgets and caching">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Token budgets and prompt caching</h2>
+    <p>The user's question is often the smallest part of what you send. The rest is system prompt, tool definitions, history and retrieved documents, and you pay for all of it on every call.</p>
+    <p class="orig">Original series: lessons 101 and 102, Token Budget per Request; Prompt Caching</p></div></div></header>
+  <div class="col">
+    <p>A <strong>token budget</strong> is a deliberate limit on each part of a request: system prompt under 2,000 tokens, at most 5 retrieved chunks, history trimmed or summarised past 6,000, output capped by <code>max_tokens</code>. Without one, every feature adds a little, nobody removes anything, and cost per request creeps up release by release.</p>
+    <p>Output tokens usually cost several times more than input tokens (around five times for many models), so long answers are expensive. Ask for concise output, and set <code>max_tokens</code> to a sensible ceiling, not the maximum.</p>
+    <h3>Prompt caching</h3>
+    <p>Many requests start with the same thousands of tokens: the same system prompt, tools and documents, or the same conversation so far. <strong>Prompt caching</strong> lets the provider keep the processed state of that prefix and reuse it. On Anthropic's API, writing a prefix to the five-minute cache costs 1.25 times the normal input price (twice for a one-hour cache), and reading it back costs a tenth of the normal price on most models (less on some newer ones), so it pays for itself after one reuse. OpenAI and Google offer similar discounts, some applied automatically. Cached prefixes are also processed faster, which cuts time to first token (Part 4).</p>
+    <p>The rule that makes caching work: <strong>stable content first, changing content last</strong>. The cache matches an exact prefix, so a timestamp at the top of the system prompt breaks it for everything after.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · The bill for one request</b><span>Toggle the savings</span></div><div class="pb" data-plate="budget"></div>
+    <figcaption class="pn">A support-assistant request at illustrative prices of 3 dollars per million input tokens and 15 per million output tokens. Caching uses the five-minute multipliers above and assumes the prefix is reused within the window.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Semantic caching" data-short="Part 2 · Semantic caching">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Semantic caching</h2>
+    <p>Prompt caching reuses work on identical prefixes. Semantic caching goes further: if someone asks a question that means the same as one already answered, return the stored answer without calling the model at all.</p>
+    <p class="orig">Original series: lesson 103, Semantic Caching</p></div></div></header>
+  <div class="col">
+    <p>The mechanism is retrieval (Module 7) pointed at your own past answers: embed each incoming question, find the most similar cached question, and if the similarity is above a threshold, return its answer. A hit costs one embedding and one lookup: milliseconds and a tiny fraction of a cent.</p>
+    <p>The danger is the threshold. Questions can be very similar in wording and different in meaning: "cancel my order" and "cancel my subscription" have different answers. A wrong cache hit is worse than a slow answer, because it is a confident, wrong answer.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Where to set the threshold</b><span>Drag it</span></div><div class="pb" data-plate="semcache"></div>
+    <figcaption class="pn">Five cached questions and sixteen new ones. Similarities are real, computed from GloVe word vectors offline; whether the cached answer is right for each new question was judged by hand.</figcaption></div></figure>
+  <div class="col">
+    <h3>Using it safely</h3>
+    <ul>
+      <li><strong>Use it where answers are stable and shared</strong>: FAQs, documentation questions. Never where the answer depends on the user (their order, their account) unless the cache key includes the user.</li>
+      <li><strong>Add exact checks</strong> on top of similarity: entities, numbers and key nouns must match ("Canada" ≠ "Mexico").</li>
+      <li><strong>Expire entries</strong> when the source changes (Module 8's freshness).</li>
+      <li><strong>Measure wrong hits</strong> on a labelled sample, not just the hit rate.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Cost per query and per user" data-short="Part 3 · Cost per user">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Cost per query and cost per user</h2>
+    <p>"Our average request costs half a cent" says nothing about whether the business works. What matters is what each user costs against what they pay.</p>
+    <p class="orig">Original series: lesson 104, Cost per Query and Cost per User</p></div></div></header>
+  <div class="col">
+    <p><strong>Cost per query</strong> is the right number for engineering decisions: it tells you whether a change made requests cheaper. <strong>Cost per user</strong> is the right number for the business, because usage is never even. In most products a small fraction of users generate a large share of requests, and for AI products the heaviest users are often the most enthusiastic ones: the people running agents all day.</p>
+    <p>A flat subscription priced on the average user can lose money on every heavy user. Responses include usage limits, tiers, metering above an allowance, or routing heavy usage to cheaper models (Module 13).</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · A month of users</b><span>Simulated · 10,000 users</span></div><div class="pb" data-plate="peruser"></div>
+    <figcaption class="pn">Usage per user is drawn from a heavy-tailed (log-normal) distribution, which is typical of real products. Each query costs the amount set below.</figcaption></div></figure>
+  <div class="col">
+    <p>Track both, broken down by feature, model and customer tier, through the gateway (Module 13) and tracing (Module 16). And remember the costs that aren't tokens: embeddings, vector database, tool calls such as web searches, and compute for sandboxes.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Time to first token" data-short="Part 4 · Latency">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Time to first token</h2>
+    <p>Two numbers describe how fast a model feels: how long until the first word appears, and how quickly the rest follows.</p>
+    <p class="orig">Original series: lesson 105, Time to First Token</p></div></div></header>
+  <div class="col">
+    <p>Generation has two phases (Module 3). In <strong>prefill</strong> the model processes the whole input in parallel and builds the KV cache; this sets the <strong>time to first token (TTFT)</strong>. In <strong>decode</strong> it produces output one token at a time; this sets <strong>output speed</strong> (tokens per second), or its inverse, time per output token.</p>
+    <table>
+      <thead><tr><th>What adds to TTFT</th><th>What you can do</th></tr></thead>
+      <tbody>
+        <tr><td>Network round trips, your own preprocessing (retrieval, rewriting)</td><td>Run steps in parallel; colocate services; skip rewrites when unneeded</td></tr>
+        <tr><td>Queueing at the provider when it's busy</td><td>Priority tiers, other regions, provisioned capacity</td></tr>
+        <tr><td>Prefill time, which grows with input length</td><td>Shorter prompts; prompt caching for shared prefixes</td></tr>
+        <tr><td>Thinking before answering (reasoning models)</td><td>Lower reasoning effort or budget for simple requests</td></tr>
+      </tbody>
+    </table>
+    <p>Output speed depends mostly on the model's size and the provider's hardware and load; smaller models and serving techniques like those in Parts 5 to 7 make it faster. For chat, aim for a TTFT under about a second and output faster than people read. For agents, total task time matters more than either, and that is dominated by the number of steps (Module 9).</p>
+    <p>Measure percentiles, not averages: p50, p95 and p99. The slowest few percent of requests are the ones users remember.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Speculative decoding" data-short="Part 5 · Speculative decoding">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Speculative decoding</h2>
+    <p>Decoding is slow because each token needs a full pass through a large model. What if a small model guessed several tokens ahead, and the large model checked them all at once?</p>
+    <p class="orig">Original series: lesson 106, Speculative Decoding</p></div></div></header>
+  <div class="col">
+    <p>That is speculative decoding, published in 2023 by Yaniv Leviathan and colleagues at Google and, independently, by Charlie Chen and colleagues at DeepMind. Each step:</p>
+    <ol>
+      <li>A small, fast <strong>draft model</strong> proposes the next <i>k</i> tokens.</li>
+      <li>The large <strong>target model</strong> scores all <i>k</i> positions in one forward pass (checking is parallel, like prefill).</li>
+      <li>Proposals are accepted from the left until the first one the target disagrees with; the target supplies the correct token there.</li>
+    </ol>
+    <p>With the right acceptance rule the output has exactly the same distribution as the large model alone: it is faster with no loss of quality. The speed-up depends on how often the draft is right.</p>
+    <div class="formula">expected tokens per target pass = (1 − <i>α</i><sup><i>k</i>+1</sup>) / (1 − <i>α</i>)</div>
+    <p>where <i>α</i> is the probability that each drafted token is accepted. Predictable text (code, boilerplate, structured output) has high acceptance; creative text lower.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Draft and verify</b><span>Drag the sliders</span></div><div class="pb" data-plate="spec"></div>
+    <figcaption class="pn">Speed-up from the formula above, counting the draft model's cost as a fraction of a target pass. The strip simulates one run token by token.</figcaption></div></figure>
+  <div class="col">
+    <p>Variations replace the separate draft model with extra prediction heads on the target (Medusa, EAGLE) or with matching n-grams already in the prompt, which works well for edits where much of the output repeats the input.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Request batching" data-short="Part 6 · Batching">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Request batching</h2>
+    <p>A GPU generating one token for one user is mostly waiting on memory. Generating one token each for fifty users costs barely more.</p>
+    <p class="orig">Original series: lesson 107, Request Batching</p></div></div></header>
+  <div class="col">
+    <p>During decode, each step must read all of the model's weights from GPU memory to produce one token. For a single request that is wildly inefficient: the arithmetic units sit idle while memory streams by. Process many requests in the same step and the weights are read once for all of them. Throughput rises almost linearly with batch size, until the GPU's compute or memory (mostly the KV caches, Module 3) runs out.</p>
+    <p>Early servers used <strong>static batching</strong>: collect a batch, run it until every sequence finishes. Short requests wait for long ones. <strong>Continuous batching</strong> (introduced by the Orca system in 2022 and standard in servers such as vLLM, TensorRT-LLM and SGLang) adds and removes requests at every step, so a finished request's slot is refilled immediately. vLLM's PagedAttention (2023) manages KV-cache memory in pages, like an operating system, so far more requests fit at once.</p>
+    <p>Batching is a trade: bigger batches mean more throughput and lower cost per token, but each request's tokens arrive a little slower. Providers tune this constantly; it is one reason output speed varies with load. If you host models yourself, it's the main knob between cost and latency. And at the application level, the batch APIs from Module 13 are batching with a very long deadline.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Quantisation" data-short="Part 7 · Quantisation">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Quantisation</h2>
+    <p>Model weights are usually trained as 16-bit numbers. Storing them in 8 or 4 bits makes the model a half or a quarter of the size, and often faster, at a small cost in accuracy.</p>
+    <p class="orig">Original series: lesson 108, Quantization</p></div></div></header>
+  <div class="col">
+    <p>A 70-billion-parameter model at 16 bits needs about 140 GB just for its weights: two high-end GPUs. At 4 bits it needs about 35 GB: one. Because decode speed is limited by reading weights from memory (Part 6), smaller weights also mean more tokens per second. This is how the large open models in Module 5 run on single machines and laptops.</p>
+    <p><strong>Quantising</strong> maps each weight onto a small set of levels. With 4 bits there are only 16. The trick is choosing the scale: one scale for a whole tensor is ruined by a few large outlier weights; one scale per small group of weights (say 64 or 128) keeps the error low. Methods such as GPTQ and AWQ choose quantised values to minimise the effect on the model's outputs, not just the weights.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Squeeze the weights</b><span>Pick bits and grouping</span></div><div class="pb" data-plate="quant"></div>
+    <figcaption class="pn">4,096 simulated weights (mostly small, with a few outliers, as in real models) quantised in your browser. Error is measured as root-mean-square error relative to the weights' spread.</figcaption></div></figure>
+  <div class="col">
+    <p>In practice, 8-bit quantisation is close to lossless for most models, and 4-bit with good methods loses a little, more on hard reasoning and in smaller models. Quantising the KV cache saves memory for long contexts too. Always evaluate the quantised model on your own tasks: benchmark averages can hide the one capability you rely on.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Backpressure and load shedding" data-short="Part 8 · Overload">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Backpressure and load shedding</h2>
+    <p>When requests arrive faster than you can serve them, something will give. Decide what, before the overload decides for you.</p>
+    <p class="orig">Original series: lesson 109, Backpressure and Load Shedding</p></div></div></header>
+  <div class="col">
+    <p>AI services are easy to overload: each request holds expensive capacity for seconds, providers enforce rate limits, and demand is spiky (a feature launch, a viral post, a retry storm after an outage). If every request is accepted and queued, queues grow, every request waits longer, clients time out and retry, and the retries add more load. Everyone gets a bad experience; often nobody gets an answer.</p>
+    <ul>
+      <li><strong>Backpressure</strong> pushes the overload back towards the source: bounded queues, and fast "try again later" responses (HTTP 429 or 503 with a <code>Retry-After</code> header) instead of slow failures.</li>
+      <li><strong>Load shedding</strong> deliberately drops some work so the rest succeeds: reject new requests when the queue is full, and drop the least important work first (background jobs before interactive users, free tier before paid).</li>
+      <li><strong>Degrade</strong> instead of dropping where you can: a smaller model, no retrieval, a cached answer (Module 16).</li>
+      <li><strong>Make clients behave</strong>: retries with exponential backoff and jitter, and limits on retries.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Twice the traffic</b><span>Pick a policy</span></div><div class="pb" data-plate="shed"></div>
+    <figcaption class="pn">Simulated: a service that can handle 10 requests per second receives 20 for two minutes, then normal load returns. A third of requests are interactive and high priority; clients give up after 15 seconds.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Caching broken.</strong> Prompt caching shows almost no cache reads. The system prompt begins "Current time: 14:32:07". What's wrong?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The prefix changes every second, so it never matches. Move the time (and anything else that changes) to the end of the prompt, after the stable parts.</p></details></div>
+    <div class="ex"><p><strong>2. Semantic cache.</strong> A user asks "What's my order status?" and gets another user's cached answer. What two rules were missing?</p>
+      <details class="sol"><summary>Show the solution</summary><p>User-specific questions must not be served from a shared cache (or the key must include the user), and personal data must never be stored in a shared cache at all.</p></details></div>
+    <div class="ex"><p><strong>3. Per user.</strong> Average cost is 4 dollars a user per month on a 20-dollar plan, yet the product loses money. How?</p>
+      <details class="sol"><summary>Show the solution</summary><p>A heavy tail: a few users cost hundreds of dollars each, and perhaps fewer users pay than use. Look at the distribution, not the average, and add limits or tiers for heavy use.</p></details></div>
+    <div class="ex"><p><strong>4. Speculative decoding.</strong> With an acceptance rate of 0.8 and 4 drafted tokens, how many tokens does each target pass produce on average?</p>
+      <details class="sol"><summary>Show the solution</summary><p>(1 − 0.8<sup>5</sup>) / (1 − 0.8) = (1 − 0.328) / 0.2 ≈ 3.36 tokens per pass, before counting the draft model's cost.</p></details></div>
+    <div class="ex"><p><strong>5. Memory.</strong> How much memory do the weights of an 8-billion-parameter model need at 16, 8 and 4 bits?</p>
+      <details class="sol"><summary>Show the solution</summary><p>About 16 GB, 8 GB and 4 GB (parameters × bits ÷ 8), plus some overhead for scales, and plus the KV cache, which grows with context length and batch size.</p></details></div>
+    <div class="ex"><p><strong>6. Overload.</strong> During a spike, your service accepts everything into an unbounded queue. Why can that be worse than rejecting some requests?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Every request waits longer, many exceed client timeouts and are retried (adding load), and capacity is spent on requests whose clients have already given up. Rejecting early keeps latency acceptable for the rest.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="101">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/token_budget_per_request.htm" target="_blank" rel="noopener">Token Budget per Request</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/prompt_caching.htm" target="_blank" rel="noopener">Prompt Caching</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/semantic_caching.htm" target="_blank" rel="noopener">Semantic Caching</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/cost_per_query_and_user.htm" target="_blank" rel="noopener">Cost per Query and Cost per User</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/time_to_first_token.htm" target="_blank" rel="noopener">Time to First Token</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/speculative_decoding.htm" target="_blank" rel="noopener">Speculative Decoding</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/request_batching.htm" target="_blank" rel="noopener">Request Batching</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/quantization.htm" target="_blank" rel="noopener">Quantization</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/backpressure_and_load_shedding.htm" target="_blank" rel="noopener">Backpressure and Load Shedding</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Anthropic, prompt caching documentation (docs.claude.com).</li>
+      <li>Yaniv Leviathan, Matan Kalman and Yossi Matias, <em>Fast Inference from Transformers via Speculative Decoding</em> (2023).</li>
+      <li>Gyeong-In Yu and colleagues, <em>Orca: A Distributed Serving System for Transformer-Based Generative Models</em> (2022).</li>
+      <li>Woosuk Kwon and colleagues, <em>Efficient Memory Management for Large Language Model Serving with PagedAttention</em> (2023).</li>
+      <li>Elias Frantar and colleagues, <em>GPTQ</em> (2022); Ji Lin and colleagues, <em>AWQ</em> (2023).</li>
+      <li>Google, <em>Site Reliability Engineering</em> (2016), chapters on handling overload and cascading failures.</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 14 done.</h2><p>Mark it finished, then go on to Module 15 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

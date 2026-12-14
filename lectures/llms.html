@@ -1,0 +1,330 @@
+<div class="cover-art" data-plate="cover" aria-label="A sentence being written one predicted word at a time, with the probabilities of the next word shown as bars"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">A large language model does one thing: given some text, it predicts what comes next, a small piece at a time. Almost everything you need to know to use one well follows from that, including why it costs what it costs, why it forgets, and why it sometimes makes things up with total confidence.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">About this course</h3>
+      <p>This is Module 1 of 18 in the AI Fundamentals course. The course follows the syllabus of Kirupa Chinnathambi's <a href="https://www.kirupa.com/ai_fundamentals/index.htm" target="_blank" rel="noopener">AI Fundamentals</a> series on kirupa.com, in the same order. The explanations, examples and interactive plates here are written for this library. Each part names the original lesson it covers, so you can read his take as well.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Say what AI, machine learning, deep learning and generative AI each mean, and how they nest.</li>
+        <li>Place today's models in a 70-year history of booms and winters.</li>
+        <li>Explain next-token prediction and what a model's "parameters" are.</li>
+        <li>Read a chat API request and response, and explain why the model is stateless.</li>
+        <li>Explain tokenization, why it varies by language, and estimate token counts.</li>
+        <li>Work out what a feature will cost per request, per conversation and per month.</li>
+        <li>Explain what a context window is, what counts against it, and what happens when it fills up.</li>
+        <li>Explain why models make things up, and what reduces it.</li>
+        <li>Describe how a base model becomes an assistant, and what "reasoning" means for a model.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">The plates run small, honest models in your browser: a word-level next-word predictor and a byte-pair tokenizer, both trained on built-in text. They are far smaller than real LLMs, and say so, but they behave the same way in the ways that matter here.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>What AI is</td><td>Learned behaviour, not hand-written rules</td></tr>
+        <tr><td>2</td><td>A short history</td><td>Seventy years of booms, winters and one breakthrough</td></tr>
+        <tr><td>3</td><td>The vocabulary</td><td>The words the rest of the course uses</td></tr>
+        <tr><td>4</td><td>What an LLM is</td><td>A next-token predictor trained on huge amounts of text</td></tr>
+        <tr><td>5</td><td>Anatomy of a chat request</td><td>Messages in, one message out; nothing remembered</td></tr>
+        <tr><td>6</td><td>Tokenization</td><td>Text becomes numbered pieces before the model sees it</td></tr>
+        <tr><td>7</td><td>Tokens and your bill</td><td>You pay per token, in and out, every turn</td></tr>
+        <tr><td>8</td><td>Context windows</td><td>The model can only see so much at once</td></tr>
+        <tr><td>9</td><td>Why AI makes things up</td><td>Fluent guessing, rewarded by how we score models</td></tr>
+        <tr><td>10</td><td>From base model to assistant</td><td>Post-training turns a text predictor into a helper</td></tr>
+        <tr><td>11</td><td>What reasoning means</td><td>Spending tokens to think before answering</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="What AI is" data-short="Part 1 · What AI is">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>What AI is</h2>
+    <p>Artificial intelligence is software that does things we would normally say need intelligence: recognising, deciding, writing, planning. Today almost all of it is learned from data rather than written as rules.</p>
+    <p class="orig">Original series: lessons 1 and 2, Introduction to AI Fundamentals and What Exactly Is AI?</p></div></div></header>
+  <div class="col">
+    <p>For most of computing history, a program's behaviour came from a programmer writing it down. To catch spam you wrote rules: if the subject contains "FREE MONEY", raise the score. That works until spammers write "FR3E M0NEY", and you are back to writing rules forever.</p>
+    <p>Machine learning flips that around. Instead of writing the rules, you show the program thousands of emails already marked spam or not, and it adjusts its own internal numbers until it gets most of them right. The rules are still there, but they are learned, stored as numbers, and nobody wrote them by hand.</p>
+    <h3>The nesting dolls</h3>
+    <table>
+      <thead><tr><th>Term</th><th>What it means</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>Artificial intelligence</td><td>The whole field: machines doing tasks that seem to need intelligence, by any method</td><td>A chess engine, a route planner, a chatbot</td></tr>
+        <tr><td>Machine learning</td><td>AI that learns its behaviour from examples instead of hand-written rules</td><td>A spam filter trained on labelled emails</td></tr>
+        <tr><td>Deep learning</td><td>Machine learning with large neural networks of many layers</td><td>Recognising faces in photos</td></tr>
+        <tr><td>Generative AI</td><td>Models that produce new text, images, audio or video</td><td>A chatbot, an image generator</td></tr>
+        <tr><td>Large language model</td><td>A generative model for text, trained on a vast amount of it</td><td>The models behind Claude, ChatGPT and Gemini</td></tr>
+      </tbody>
+    </table>
+    <p>Each row sits inside the one above it. An LLM is generative AI, which is deep learning, which is machine learning, which is AI. Not everything called AI is an LLM: the model that flags a fraudulent card payment is AI too, and it never writes a sentence.</p>
+    <h3>Narrow and general</h3>
+    <p>Every AI system in use today is <strong>narrow</strong> in the sense that it was built and trained for some range of tasks. LLMs blur this because their range is so wide: the same model drafts email, writes code and explains tax rules. <strong>Artificial general intelligence</strong> (AGI) usually means a system that can learn and do any intellectual task a person can. There is no agreed test for it, and people disagree sharply about how close current systems are. This course sticks to what models measurably do.</p>
+    <div class="keyidea">A useful working definition: an AI system is software whose behaviour is learned from data, so you shape it with examples, instructions and measurements rather than by editing its logic line by line.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="A short history" data-short="Part 2 · History">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>A short history</h2>
+    <p>AI has had seventy years of big promises, two long funding winters, and then, after 2012, a run of results driven by more data, more computing power and one very good architecture.</p>
+    <p class="orig">Original series: lesson 3, A Brief History of AI</p></div></div></header>
+  <div class="col">
+    <p>Three ideas take turns at the centre of the story. <strong>Symbolic AI</strong> tries to write intelligence down as logic and rules. <strong>Connectionism</strong> tries to learn it with networks of simple units loosely inspired by neurons. <strong>Scale</strong>, the most recent idea, bets that a simple learning method plus enormous data and compute beats clever design. Each era over-promised, and each left behind tools we still use.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Seventy years of AI</b><span>Pick a moment</span></div><div class="pb" data-plate="history"></div>
+    <figcaption class="pn">Key moments from 1950 to 2025. The coloured band shows the mood of the time: boom or winter.</figcaption></div></figure>
+  <div class="col">
+    <p>The pattern to take away: progress has repeatedly come from methods that keep improving as you give them more data and computation, rather than from hand-built knowledge. That lesson, sometimes called "the bitter lesson" after an essay by the researcher Rich Sutton, explains why the companies building frontier models now spend so heavily on data centres. Module 3 covers scaling in detail.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="The vocabulary" data-short="Part 3 · Vocabulary">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>The vocabulary</h2>
+    <p>A small set of words comes up again and again. Learn them once and every later module reads faster.</p>
+    <p class="orig">Original series: lesson 4, AI Glossary</p></div></div></header>
+  <div class="col">
+    <p>You don't need to memorise this. Skim it now, and come back to it whenever a later part uses a word you can't place.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Glossary</b><span>Filter as you type</span></div><div class="pb" data-plate="glossary"></div>
+    <figcaption class="pn">Thirty-two core terms, each defined in a sentence or two, with the module that covers it in depth.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="What an LLM is" data-short="Part 4 · What an LLM is">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>What an LLM is</h2>
+    <p>A large language model is a neural network trained to predict the next piece of text. Given "The cat sat on the", it assigns a probability to every possible next piece, picks one, adds it, and repeats.</p>
+    <p class="orig">Original series: lesson 5, What Exactly Is an LLM?</p></div></div></header>
+  <div class="col">
+    <p>That loop is the whole engine. To write a paragraph, the model predicts one piece, appends it to the text, and predicts again with the longer text as input, hundreds of times. This is called <strong>autoregressive</strong> generation: each output becomes part of the next input.</p>
+    <h3>Where the knowledge comes from</h3>
+    <p>During <strong>pretraining</strong>, the model reads a huge amount of text, typically trillions of tokens from the web, books, code and other sources. At every position it guesses the next piece, compares its guess with what actually came next, and nudges its internal numbers to make the right answer a little more likely. Repeat that across trillions of positions and the numbers come to encode spelling, grammar, facts, styles of argument, and a lot of patterns about how the world is described.</p>
+    <p>Those internal numbers are the model's <strong>parameters</strong> (or weights). A "70B" model has about 70 billion of them. They are not a database of sentences: you can't look up a fact in them. They are more like an extremely compressed summary of the patterns in the training text, which is why a model can write sentences it has never seen and also why it can get specific facts wrong.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Predict the next word</b><span>Generate, one word at a time</span></div><div class="pb" data-plate="nexttoken"></div>
+    <figcaption class="pn">A tiny word-level model trained in your browser on about 60 built-in sentences: it counts which word follows each pair of words. Real LLMs work on tokens, use a transformer instead of counts, and are billions of times larger, but the generation loop is the same.</figcaption></div></figure>
+  <div class="col">
+    <p>Notice what the toy model does with a phrase it has never seen: it falls back to shorter context and produces something plausible but not necessarily true. Real models are vastly better at this, but the habit of always producing a plausible continuation is the root of Part 9.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Anatomy of a chat request" data-short="Part 5 · A chat request">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Anatomy of a chat request</h2>
+    <p>When you chat with a model through an app or an API, every turn sends the whole conversation so far. The model reads it all, writes one reply, and forgets everything.</p>
+    <p class="orig">Original series: lesson 6, The Anatomy of a Chat Request</p></div></div></header>
+  <div class="col">
+    <p>A chat API request is a small JSON document. The details vary by provider, but the shape is nearly universal:</p>
+    <pre data-lang="javascript">{
+  "model": "some-model-name",
+  "max_tokens": 1024,
+  "system": "You are a concise assistant for a bike shop.",
+  "messages": [
+    { "role": "user",      "content": "Do you fix e-bikes?" },
+    { "role": "assistant", "content": "Yes, we service most e-bike brands." },
+    { "role": "user",      "content": "How long does a tune-up take?" }
+  ]
+}</pre>
+    <ul>
+      <li><strong>model</strong>: which model to run. Different models differ in quality, speed and price.</li>
+      <li><strong>system</strong>: instructions that frame the whole conversation: who the assistant is, what it should and shouldn't do. Some APIs put this in the messages list with a "system" role.</li>
+      <li><strong>messages</strong>: the conversation so far, alternating user and assistant turns. The last one is what the model answers.</li>
+      <li><strong>max_tokens</strong>: a cap on the length of the reply. Other settings, such as temperature, control how the next token is picked (Module 6).</li>
+    </ul>
+    <p>The response contains the new assistant message, a <strong>stop reason</strong> (it finished naturally, hit <code>max_tokens</code>, or wants to call a tool) and a <strong>usage</strong> block counting input and output tokens, which is what you are billed for.</p>
+    <h3>Stateless by design</h3>
+    <p>The model keeps nothing between requests. The only reason it "remembers" that you asked about e-bikes is that the app sent that exchange again in the messages list. This has three consequences that run through the rest of the course:</p>
+    <ol>
+      <li>Every turn costs more than the last, because the input keeps growing (Part 7).</li>
+      <li>A long enough conversation stops fitting (Part 8).</li>
+      <li>Whatever the app puts in the request is all the model knows about this conversation: memory, documents and tool results all arrive the same way, as text in the request. Designing that text is called context engineering (Module 9).</li>
+    </ol>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · What actually gets sent</b><span>Send turns, watch the request grow</span></div><div class="pb" data-plate="chat"></div>
+    <figcaption class="pn">A short support conversation. Each send shows the full request body for that turn, and the bars show its input size. Token counts are estimated at four characters per token.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Tokenization" data-short="Part 6 · Tokenization">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Tokenization</h2>
+    <p>Models don't read characters or words. Text is first cut into tokens, common chunks of characters, and each token becomes a number. The model only ever sees those numbers.</p>
+    <p class="orig">Original series: lesson 7, What Is Tokenization?</p></div></div></header>
+  <div class="col">
+    <p>Why not whole words? There are too many: every name, typo, number and word in every language. Why not single characters? Then every sentence becomes very long, and the model must spend effort reassembling words. Tokens are the compromise: frequent words become one token, rarer words are split into a few pieces, and anything at all can still be written character by character.</p>
+    <h3>Byte-pair encoding</h3>
+    <p>The most common method is <strong>byte-pair encoding</strong> (BPE). Start with every text split into single characters (in practice, bytes). Count which adjacent pair appears most often across the training text, say <code>t</code> + <code>h</code>, and merge it into a new token <code>th</code>. Count again, merge the next most common pair, and repeat tens of thousands of times. The list of merges, applied in order, is the tokenizer.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Train a tokenizer</b><span>Add merges, type anything</span></div><div class="pb" data-plate="bpe"></div>
+    <figcaption class="pn">Real byte-pair encoding, trained in your browser on the English text of this module. Slide the merges up and watch common words become single tokens. Production tokenizers learn 50,000 to 200,000 merges from far more text.</figcaption></div></figure>
+  <div class="col">
+    <h3>Things tokenization explains</h3>
+    <ul>
+      <li><strong>Rules of thumb</strong>: for English, OpenAI's guidance is that a token is about four characters or three quarters of a word, so 100 tokens is roughly 75 words. Other tokenizers differ somewhat; always measure with the provider's own counter.</li>
+      <li><strong>Languages cost differently.</strong> A tokenizer trained mostly on English text has merges for English words. Text in a language it saw less of breaks into more, smaller pieces, so the same message can cost noticeably more tokens. Try the plate with a sentence in another language.</li>
+      <li><strong>Odd blind spots.</strong> Because "strawberry" might be one or two tokens, the model never directly sees its letters. That is a big part of why models used to fumble questions like counting the r's in it, and why exact character-level tasks are still a weak spot without tools.</li>
+      <li><strong>Spaces and case matter.</strong> " red", "red" and " Red" can be three different tokens.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Tokens and your bill" data-short="Part 7 · Your bill">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Tokens and your bill</h2>
+    <p>API pricing is per token, quoted per million, with output tokens usually several times dearer than input. Because each turn resends the history, a conversation's cost grows faster than its length.</p>
+    <p class="orig">Original series: lesson 8, Tokens and How They Set Your Bill</p></div></div></header>
+  <div class="col">
+    <p>A typical price sheet lists two numbers per model: dollars per million input tokens and dollars per million output tokens. Output costs more because generating is the slow part: the model produces output one token at a time, while it can read input in parallel.</p>
+    <div class="formula">cost of one request = input tokens × input price + output tokens × output price</div>
+    <p>For a single question this is tiny. It adds up through volume and through history. In a chat, turn <i>n</i> resends all <i>n</i> − 1 earlier turns, so total input across a conversation grows roughly with the square of its length: a 20-turn chat sends far more than 20 times the tokens of one turn.</p>
+    <h3>Hidden tokens</h3>
+    <ul>
+      <li><strong>System prompts and tool definitions</strong> are input tokens on every single request, even when the user types "hi".</li>
+      <li><strong>Retrieved documents</strong> in a RAG system (Module 7) can dwarf the question.</li>
+      <li><strong>Reasoning tokens</strong>: models that think before answering (Part 11) generate tokens you may not see but do pay for as output.</li>
+    </ul>
+    <p>Three levers come up again in Module 14: <strong>prompt caching</strong>, where providers charge much less for a repeated prefix like a long system prompt; <strong>routing</strong> easy requests to a cheaper model; and <strong>trimming history</strong>.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · What a feature costs</b><span>Change the numbers</span></div><div class="pb" data-plate="bill"></div>
+    <figcaption class="pn">A chat feature with a fixed system prompt. The prices are example rates in the range providers charge, not any vendor's current list price; check your provider's pricing page.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Context windows" data-short="Part 8 · Context windows">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Context windows</h2>
+    <p>The context window is the most tokens a model can handle in one request: everything you send plus everything it writes back. Past that limit, something has to go.</p>
+    <p class="orig">Original series: lesson 9, Context Window Limits</p></div></div></header>
+  <div class="col">
+    <p>Context windows have grown fast: from a couple of thousand tokens in early GPT models to hundreds of thousands in many current models, and a million or more in some. That sounds like plenty, until you count what fills it: the system prompt, tool definitions, retrieved documents, the whole conversation so far, tool results, any reasoning, and room for the reply.</p>
+    <h3>When it fills up</h3>
+    <table>
+      <thead><tr><th>Strategy</th><th>How it works</th><th>What you lose</th></tr></thead>
+      <tbody>
+        <tr><td>Error</td><td>The API rejects the request</td><td>The conversation, unless the app handles it</td></tr>
+        <tr><td>Truncate</td><td>Drop the oldest turns until it fits</td><td>Early details, often the original goal</td></tr>
+        <tr><td>Summarise ("compact")</td><td>Replace old turns with a short summary</td><td>Exact wording; some details</td></tr>
+        <tr><td>Retrieve</td><td>Store history outside, fetch only what's relevant</td><td>Anything the search doesn't find</td></tr>
+      </tbody>
+    </table>
+    <h3>Bigger isn't automatically better</h3>
+    <p>A model can accept a long context and still use it unevenly. A well-known 2023 study, <em>Lost in the Middle</em>, found that models answered best when the relevant passage sat near the start or end of a long input and worse when it was buried in the middle. Newer models have improved, but the practical advice stands: long contexts are slower and dearer, and putting less, better-chosen text in front of the model usually beats putting everything in.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · Fill the window</b><span>Keep chatting, pick a strategy</span></div><div class="pb" data-plate="window"></div>
+    <figcaption class="pn">A long conversation against a small window, so it overflows quickly. The first message holds the user's goal; see what each strategy does to it.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Why AI makes things up" data-short="Part 9 · Making things up">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Why AI makes things up</h2>
+    <p>A model asked something it doesn't know still produces a fluent, confident answer, because producing a likely continuation is the only thing it does. These confident errors are called hallucinations.</p>
+    <p class="orig">Original series: lesson 10, Why AI Makes Things Up</p></div></div></header>
+  <div class="col">
+    <p>Go back to Plate 3. The toy model never says "I don't know"; it always has some next word. A real LLM is the same machine at a far larger scale. For "The capital of France is", the training text overwhelmingly continues with "Paris", so the prediction is sharp and right. For the title of an obscure person's thesis, the training text may contain it once or not at all, so the model blends patterns of what thesis titles look like and produces a plausible fake.</p>
+    <h3>Two causes</h3>
+    <ol>
+      <li><strong>Some facts can't be learned from patterns.</strong> Spelling and grammar follow regular patterns, so errors there shrink as models grow. A rare, arbitrary fact, like a particular person's birthday, has no pattern to learn; if it appeared rarely in training, the model can't reliably reproduce it.</li>
+      <li><strong>Training and scoring reward guessing.</strong> A 2025 OpenAI paper, <em>Why Language Models Hallucinate</em>, argues that most benchmarks score only accuracy. On such a test, a model that guesses when unsure beats one that admits uncertainty, just as a student who guesses on every multiple-choice question beats one who leaves blanks. Models trained and selected on those scores learn to guess.</li>
+    </ol>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 8 · Guess or abstain?</b><span>Change how answers are scored</span></div><div class="pb" data-plate="hallu"></div>
+    <figcaption class="pn">A simulated quiz of 100 questions. The model knows some answers; on the rest it can guess (and sometimes get lucky) or say "I don't know". The numbers come from a fixed random seed.</figcaption></div></figure>
+  <div class="col">
+    <h3>What actually reduces it</h3>
+    <ul>
+      <li><strong>Give the model the facts.</strong> Retrieval (Modules 7 and 8) puts the source text in the request, turning recall into reading.</li>
+      <li><strong>Ask for and check citations</strong> against the provided sources.</li>
+      <li><strong>Allow "I don't know"</strong> explicitly in the instructions, and reward it in your own evaluations.</li>
+      <li><strong>Check consistency.</strong> Ask the same question several times; answers that change between runs are a warning sign.</li>
+      <li><strong>Use tools</strong> for things models are bad at by nature: arithmetic, dates, exact lookups.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="From base model to assistant" data-short="Part 10 · Post-training">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>From base model to assistant</h2>
+    <p>Pretraining produces a base model that continues text, not one that follows instructions. Post-training teaches it to behave like a helpful assistant.</p>
+    <p class="orig">Original series: lesson 11, How a Base Model Becomes an Assistant</p></div></div></header>
+  <div class="col">
+    <p>Ask a raw base model "What's the capital of France?" and it may answer, or it may continue with three more quiz questions, because on the web a question is often followed by more questions. It is a brilliant mimic of text, with no notion of being asked something. Turning it into an assistant takes several further rounds of training:</p>
+    <table>
+      <thead><tr><th>Stage</th><th>What happens</th><th>What it teaches</th></tr></thead>
+      <tbody>
+        <tr><td>Pretraining</td><td>Next-token prediction on trillions of tokens</td><td>Language, knowledge, patterns</td></tr>
+        <tr><td>Supervised fine-tuning (SFT)</td><td>Train on many example conversations written or checked by people</td><td>The shape of a helpful answer; following instructions</td></tr>
+        <tr><td>Preference tuning</td><td>People (or a model) compare two answers; train toward the preferred one. Methods include RLHF and DPO</td><td>Which of several good-looking answers people actually prefer: tone, honesty, safety</td></tr>
+        <tr><td>Reinforcement learning with checkable rewards</td><td>Reward answers that pass a check, such as a maths answer that is correct or code whose tests pass</td><td>Working through hard problems step by step</td></tr>
+      </tbody>
+    </table>
+    <p>RLHF (reinforcement learning from human feedback) was made famous by OpenAI's InstructGPT work in 2022, the approach behind ChatGPT. Anthropic's Constitutional AI (2022) replaced many human comparisons with a model judging answers against a written set of principles. DPO (2023) showed you can learn directly from preference pairs without a separate reward model. The details differ; the idea is the same: shape behaviour with feedback on whole answers, not just next-token prediction.</p>
+    <div class="keyidea">Post-training changes a model's behaviour far more than its knowledge. Most of what a model knows comes from pretraining; post-training decides how it uses that knowledge, and also teaches habits such as refusing, hedging, or confidently guessing.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p11" data-ch data-num="11" data-title="What reasoning means" data-short="Part 11 · Reasoning">
+  <header class="opener"><div class="in"><span class="pt">11</span><div><h2>What reasoning means</h2>
+    <p>A model "reasons" when it writes out intermediate steps before its answer. Those steps are more tokens, and each one gives the next prediction more to build on.</p>
+    <p class="orig">Original series: lesson 12, What Does It Mean for AI to Reason?</p></div></div></header>
+  <div class="col">
+    <p>A model spends roughly the same amount of computation on every token it produces. If it must answer a multi-step problem in its very first token, it has one token's worth of computation to get it right. If it first writes "the train leaves at 3:10, travels 2 hours 45 minutes, so…", each written step becomes input for the next, and the final answer rests on visible intermediate work.</p>
+    <h3>From prompting trick to built-in behaviour</h3>
+    <ul>
+      <li><strong>Chain-of-thought prompting</strong> (2022): researchers found that showing models worked examples, or simply asking them to think step by step, markedly improved results on maths and logic problems.</li>
+      <li><strong>Reasoning models</strong> (from 2024): OpenAI's o1 and later models, DeepSeek-R1 and others were trained with reinforcement learning on checkable problems to produce long chains of thought by themselves before answering, often hidden or summarised for the user.</li>
+      <li><strong>Test-time compute</strong>: the observation that letting a model think longer at answer time can improve accuracy, much as training a bigger model does. Many APIs now expose a "thinking budget" or effort setting.</li>
+    </ul>
+    <h3>Is it really reasoning?</h3>
+    <p>This is argued about seriously. On one side: these models solve competition maths and hard coding problems that require many dependent steps. On the other: they still make errors no careful person would, can be thrown by small rewordings, and the written chain of thought doesn't always reflect how the answer was actually produced. A practical stance: treat reasoning as a capability you can measure on your own tasks, and pay for it where it measurably helps. It costs more output tokens and more time.</p>
+    <table>
+      <thead><tr><th>Use more reasoning</th><th>Use less</th></tr></thead>
+      <tbody>
+        <tr><td>Multi-step maths, planning, debugging, tricky code</td><td>Simple lookups, rewriting, classification, chat</td></tr>
+        <tr><td>Answers you can check (tests, numbers)</td><td>Latency-sensitive features where speed matters most</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Which doll?</strong> Place each in the narrowest category that fits: a rule-based tax calculator; a model that predicts house prices from past sales; an image generator.</p>
+      <details class="sol"><summary>Show the solution</summary><p>The tax calculator is plain software (arguably not AI at all: its rules are hand-written). The house-price model is machine learning. The image generator is generative AI, a kind of deep learning.</p></details></div>
+    <div class="ex"><p><strong>2. Count the tokens.</strong> Roughly how many tokens is a 1,500-word English article? And if your tokenizer is less efficient for your language, what changes?</p>
+      <details class="sol"><summary>Show the solution</summary><p>At about three quarters of a word per token, around 2,000 tokens. In a language the tokenizer handles less efficiently, the same content splits into more tokens, so it costs more and fills the context window faster. Measure with the provider's counter.</p></details></div>
+    <div class="ex"><p><strong>3. The growing bill.</strong> Each turn adds 200 tokens of user and assistant text, and the system prompt is 1,000 tokens. How many input tokens does turn 10 send, and how many across all 10 turns?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Turn 10 sends the system prompt, the nine earlier turns and the new message: 1,000 + 9 × 200 + about 100 for the new question, around 2,900 tokens (treating the new user message as half a turn). Across all ten turns the input adds up to roughly 10 × 1,000 + 200 × (0 + 1 + … + 9) + 10 × 100 = 10,000 + 9,000 + 1,000 = 20,000 tokens, about ten times the 2,000 tokens of actual conversation.</p></details></div>
+    <div class="ex"><p><strong>4. Stateless.</strong> A user says "use the same format as before" in a new chat. Why does the model get it wrong, and what would fix it?</p>
+      <details class="sol"><summary>Show the solution</summary><p>A new chat sends no earlier messages, so the model has never seen "before". The app would have to put the earlier format into this request: by continuing the old conversation, by a saved memory the app adds to the context, or by the user pasting an example.</p></details></div>
+    <div class="ex"><p><strong>5. Scoring.</strong> Your team's eval gives +1 for right and 0 for anything else. Why might that push you towards a model that hallucinates more?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Under accuracy-only scoring, guessing never costs anything, so a model that always guesses scores higher than one that says "I don't know" when unsure, even though it makes many more confident errors. Score wrong answers below abstentions, and track the error rate separately.</p></details></div>
+    <div class="ex"><p><strong>6. Base or assistant?</strong> You send "Write a haiku about rain" to a model and get back "Write a haiku about snow. Write a haiku about wind." What kind of model is it, and why?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Almost certainly a base model without instruction tuning. It treats your text as the start of a document (a list of writing prompts) and continues the list, rather than treating it as a request to answer.</p></details></div>
+
+    <h3>The original lessons</h3>
+    <ol>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/introduction_to_ai_fundamentals.htm" target="_blank" rel="noopener">Introduction to AI Fundamentals</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_ai.htm" target="_blank" rel="noopener">What Exactly Is AI?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/history_of_ai.htm" target="_blank" rel="noopener">A Brief History of AI</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/ai_glossary.htm" target="_blank" rel="noopener">AI Glossary</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_an_llm.htm" target="_blank" rel="noopener">What Exactly Is an LLM?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/anatomy_of_a_chat_request.htm" target="_blank" rel="noopener">The Anatomy of a Chat Request</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_tokenization.htm" target="_blank" rel="noopener">What Is Tokenization?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/tokens_and_your_bill.htm" target="_blank" rel="noopener">Tokens and How They Set Your Bill</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/context_window_limits.htm" target="_blank" rel="noopener">Context Window Limits</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/why_ai_makes_things_up.htm" target="_blank" rel="noopener">Why AI Makes Things Up</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/how_llms_are_post_trained.htm" target="_blank" rel="noopener">How a Base Model Becomes an Assistant</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_ai_reasoning_means.htm" target="_blank" rel="noopener">What Does It Mean for AI to Reason?</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Ashish Vaswani and colleagues, <em>Attention Is All You Need</em> (2017): the transformer.</li>
+      <li>Rico Sennrich, Barry Haddow and Alexandra Birch, <em>Neural Machine Translation of Rare Words with Subword Units</em> (2016): BPE for language models.</li>
+      <li>Long Ouyang and colleagues, <em>Training Language Models to Follow Instructions with Human Feedback</em> (2022): InstructGPT and RLHF.</li>
+      <li>Jason Wei and colleagues, <em>Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</em> (2022).</li>
+      <li>Nelson Liu and colleagues, <em>Lost in the Middle: How Language Models Use Long Contexts</em> (2023).</li>
+      <li>Adam Tauman Kalai and colleagues, <em>Why Language Models Hallucinate</em> (OpenAI, 2025).</li>
+      <li>Rich Sutton, <em>The Bitter Lesson</em> (2019).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 1 done.</h2><p>Mark it finished, then go on to Module 2 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

@@ -1,0 +1,396 @@
+<div class="cover-art" data-plate="cover" aria-label="A commit travelling through checks, build and preview to production"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Lecture overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Deploying is the process that turns code on your laptop into something real people depend on, around the clock, with real data. The goal isn't just to get code live. It's to make broken code hard to ship and easy to undo.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">The opening question</h3>
+      <p>"How do you deploy an app?" comes up when you ship your first project and again in system design interviews. The honest answer has many layers: how the app is packaged, where it runs, how it finds its secrets, how people reach it by name, how its emails arrive, how code moves from a commit to production, and how the database changes shape without losing anything. This lecture walks through each layer, from the simplest setup that works to what larger teams add.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Choose between deploying code to a platform, containers on a platform, and your own servers.</li>
+        <li>Explain Docker, Docker Compose, Kubernetes and infrastructure as code, and when each is worth its complexity.</li>
+        <li>Manage environment variables safely: no fallbacks, validated at startup, secrets kept off the client.</li>
+        <li>Explain how DNS resolves a name, what TTL and "propagation" really are, and how to set up a canonical domain.</li>
+        <li>Set up SPF, DKIM and DMARC so your app's email arrives and can't be easily spoofed.</li>
+        <li>Design a Git and CI/CD workflow with static checks and tests that stop bad code early.</li>
+        <li>Change a production database safely with expand–contract migrations, and roll forward instead of back.</li>
+        <li>Release with canaries or blue/green, and avoid version-skew bugs during a deploy.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">Seven plates let you run a pipeline, break an environment, watch DNS caches expire, forge an email, migrate a column during a rolling deploy and release a bad build to a fraction of users. Names such as example.com and the timings are illustrative; the rules they demonstrate are real.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Production is different</td><td>Real users, real data, all day and night</td></tr>
+        <tr><td>2</td><td>The path to production</td><td>From commit to live, and where the app runs</td></tr>
+        <tr><td>3</td><td>Containers and Compose</td><td>Package the app with everything it needs</td></tr>
+        <tr><td>4</td><td>Infrastructure as code</td><td>Describe servers and services in files you version</td></tr>
+        <tr><td>5</td><td>Environment variables</td><td>Same keys everywhere, different values, checked at startup</td></tr>
+        <tr><td>6</td><td>DNS and domains</td><td>Names, records, caches and TTL</td></tr>
+        <tr><td>7</td><td>Email that arrives</td><td>SPF, DKIM, DMARC and sender reputation</td></tr>
+        <tr><td>8</td><td>Git and CI/CD</td><td>Make broken code hard to ship</td></tr>
+        <tr><td>9</td><td>Database migrations</td><td>Transform real data without losing any</td></tr>
+        <tr><td>10</td><td>Shipping safely</td><td>Canaries, rollbacks and version skew</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Production is different" data-short="Part 1 · Production">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Production is different</h2>
+    <p>Think about the people using your app before you think about the technology. In production, a mistake reaches real users, damages real data and keeps happening while you sleep.</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Real users.</strong> A bug in development is a note to yourself. In production it's a bad review, a cancelled subscription, or worse when your app handles something people depend on: money, health records, legal work, private data.</li>
+      <li><strong>Real data.</strong> In development you can drop the database and start again. In production every change must be a <em>transformation</em> from the current state to the next one, without losing anything. That's what migrations are for (Part 9).</li>
+      <li><strong>Always on.</strong> The app runs 24 hours a day and you can't watch it. You need automation that stops bad changes before they ship, and alerts that wake you when something breaks after.</li>
+    </ul>
+    <div class="keyidea"><b>Key idea.</b> Every layer in this lecture exists for one purpose: make it hard for broken code to reach users, and quick to recover when it does. Do one step at a time, and write the process down so it's repeatable and improvable.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="The path to production" data-short="Part 2 · The path">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>The path to production</h2>
+    <p>Most deployments follow the same flow: commit, run checks, build, deploy a preview, promote to production, then watch it. Teams add gates; the shape stays the same.</p></div></div></header>
+  <div class="col">
+    <ol>
+      <li><strong>Commit and push</strong> to a branch, usually followed by a pull request.</li>
+      <li><strong>Continuous integration (CI)</strong> runs type checks, linters and tests on every push.</li>
+      <li><strong>Build</strong> the app: compile, bundle, or build a container image.</li>
+      <li><strong>Preview</strong> deployment, often one per pull request, for a last look.</li>
+      <li><strong>Production</strong>: continuous deployment promotes the build when it lands on <code>main</code>.</li>
+      <li><strong>Afterwards</strong>: logs, alerts, backups and a quick way to roll back.</li>
+    </ol>
+    <p>Larger teams add review gates, staging environments and partial releases that reach a subset of users first (Part 10).</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · A pipeline that stops bad code</b><span>Break something, then push</span></div><div class="pb" data-plate="pipe"></div>
+    <figcaption class="pn">Each switch plants one kind of mistake. The pipeline stops at the first stage able to catch it. The further right a problem is caught, the more it costs; a problem caught in production has already reached users.</figcaption></div></figure>
+  <div class="col">
+    <h3>Where the app runs</h3>
+    <table>
+      <thead><tr><th>Option</th><th>You provide</th><th>The platform handles</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td>Code to a platform</td><td>Source code</td><td>Building, servers, scaling, HTTPS</td><td>Vercel, Netlify, AWS Lambda, Heroku-style platforms</td></tr>
+        <tr><td>Containers on a platform</td><td>A container image</td><td>Running and scaling containers</td><td>AWS ECS or App Runner, Google Cloud Run, Fly.io, Railway</td></tr>
+        <tr><td>Your own servers</td><td>Images or code, plus the machines, networking and orchestration</td><td>Only the hardware (or nothing, on-premises)</td><td>EC2 or VMs with Docker Compose, Kubernetes (EKS, GKE)</td></tr>
+      </tbody>
+    </table>
+    <p>For a solo developer or a small team, the simplest setup that works is often the best: deploy the API to a serverless or managed platform, and the database to a hosted database service such as RDS, Neon or Supabase. You avoid running infrastructure you don't need yet. Complexity in architecture is technical debt too: every extra system is something to configure, secure, monitor and understand.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Containers, Compose and Kubernetes" data-short="Part 3 · Containers">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Containers, Compose and Kubernetes</h2>
+    <p>A container packages your app with everything it needs to run: runtime, libraries, system packages and config. Anywhere that can run the container can run the app, the same way.</p></div></div></header>
+  <div class="col">
+    <p>A container behaves a lot like a lightweight virtual machine, but it shares the host's operating system kernel instead of booting its own, so it starts in seconds and uses far less memory. Docker is the common tool: a <code>Dockerfile</code> describes how to build the image, and the image runs as a container.</p>
+    <h3>Docker Compose: the whole system in one file</h3>
+    <p>Real apps have several parts: an API, an auth service, a database, a cache, a queue. Docker Compose describes them all in one file, so <code>docker compose up</code> starts the whole system locally with one command. It's also the easiest way to hand a working system to a teammate or a stakeholder: they don't have to install and configure each piece.</p>
+<pre data-lang="text">
+services:
+  api:
+    build: ./api
+    env_file: .env
+    depends_on: [db, cache]
+    ports: ["8080:8080"]
+  db:
+    image: postgres:16
+    profiles: ["dev"]          # local only; production uses a hosted database
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  cache:
+    image: redis:7
+volumes:
+  pgdata:
+</pre>
+    <p>Local and production rarely match one to one. You might run Postgres in a container locally but use a managed database in production, or an in-process cache locally and a dedicated Redis in production. Compose <strong>profiles</strong> let one file describe both.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · One Compose file, two environments</b><span>Switch environment</span></div><div class="pb" data-plate="compose"></div>
+    <figcaption class="pn">The same services in development and production. Some run as containers in both; some become managed services in production.</figcaption></div></figure>
+  <div class="col">
+    <h3>A database container for development</h3>
+    <p>Even if you don't use containers in production, running your development database in a container is worth it. You can create it, wipe it and recreate it in seconds, and nothing in it matters. That also makes it safe to give coding agents free rein over it. Run several copies, one per Git worktree, and agents A, B and C can each work on their own branch with their own API and database without stepping on each other.</p>
+    <h3>Kubernetes</h3>
+    <p>When you have many containers that must scale independently, restart when they fail, roll out gradually and find each other on a network, you need an orchestrator. Kubernetes (often written K8s: K, eight letters, s) is the standard one. It's powerful and complex. Large teams with dedicated platform or DevOps engineers get real value from it. For a solo developer or a small app, it's usually infrastructure debt: one more complex system to understand before you can ship a feature.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Infrastructure as code" data-short="Part 4 · Infrastructure as code">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Infrastructure as code</h2>
+    <p>If you set up your cloud by clicking through consoles, you can't reliably repeat it. Infrastructure as code describes servers, databases, networks and permissions in files you keep in version control.</p></div></div></header>
+  <div class="col">
+    <p>The problem it solves: you configure a dozen AWS services by hand, everything works, and nobody can say exactly how. Rebuilding it in another region or account comes out subtly different. With infrastructure as code, every change is a reviewed commit, and the whole environment can be recreated from the files.</p>
+<pre data-lang="text">
+resource "aws_db_instance" "main" {
+  engine            = "postgres"
+  instance_class    = "db.t4g.medium"
+  allocated_storage = 50
+  backup_retention_period = 7
+}
+</pre>
+    <table>
+      <thead><tr><th>Tool</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Terraform / OpenTofu</td><td>Declarative files, works across clouds; the most common choice</td></tr>
+        <tr><td>Pulumi, AWS CDK</td><td>Infrastructure written in a general-purpose language such as TypeScript or Python</td></tr>
+        <tr><td>CloudFormation</td><td>AWS's own declarative format</td></tr>
+      </tbody>
+    </table>
+    <p>Keep two layers distinct: your <em>app</em> package (code and containers) runs on your <em>infrastructure</em> package (servers, databases, networks). Compose describes how containers run together; infrastructure as code describes the cloud resources they run on.</p>
+    <p>When is it worth it? Once you run many services, several environments or a team that needs reviewable changes, it pays for itself quickly. For a single app on a managed platform it may add more to maintain than it saves. Introduce it when the benefits outweigh the extra code you now own.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Environment variables and secrets" data-short="Part 5 · Environment variables">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Environment variables and secrets</h2>
+    <p>Configuration that differs between environments, especially secrets like API keys, lives in environment variables: the same names everywhere, different values in each environment.</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Local</strong>: a <code>.env</code> file, never committed. It holds your development keys, local database URL and test credentials.</li>
+      <li><strong>Template</strong>: a <code>.env.example</code> with every key and no values, committed to the repo, so anyone cloning knows what's needed.</li>
+      <li><strong>Production</strong>: set in the platform's dashboard or CLI, or pulled from a secrets manager.</li>
+    </ul>
+<pre data-lang="text">
+# .env.example  (committed; no values)
+DATABASE_URL=
+STRIPE_SECRET_KEY=
+JWT_SECRET=
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+</pre>
+    <h3>Two rules that prevent production surprises</h3>
+    <p><strong>No fallbacks.</strong> Code like <code>process.env.JWT_SECRET || "dev-secret"</code> is common, and coding agents write it often. If production is missing the variable, the app quietly signs tokens with a secret that's in your source code. Provide every value locally too, so a missing variable fails on your machine first.</p>
+    <p><strong>Validate at startup.</strong> Check that every required variable exists and has the right type when the app boots, not when some request first needs it. In Python, Pydantic settings do this; in TypeScript, a schema library such as Zod does. A static check like this can't tell whether an API key is still valid, but it guarantees the app never starts half-configured.</p>
+<pre data-lang="javascript">
+import { z } from "zod";
+const Env = z.object({
+  DATABASE_URL: z.string().url(),
+  STRIPE_SECRET_KEY: z.string().startsWith("sk_"),
+  JWT_SECRET: z.string().min(32),
+});
+export const env = Env.parse(process.env);   // throws at boot if anything is missing
+</pre>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · A missing secret, two ways</b><span>Unset variables in production</span></div><div class="pb" data-plate="env"></div>
+    <figcaption class="pn">The same deploy with one app that uses fallbacks and one that validates at startup. Variables starting with NEXT_PUBLIC_ are compiled into the browser bundle; everything else must stay on the server.</figcaption></div></figure>
+  <div class="col">
+    <h3>Publishable keys</h3>
+    <p>Some values are meant to reach the browser, such as a payment provider's publishable key. Frameworks mark them with a prefix: <code>NEXT_PUBLIC_</code>, <code>VITE_</code>, <code>PUBLIC_</code>, <code>EXPO_PUBLIC_</code>. At build time those references are replaced with the actual values in the client bundle. Anything without the prefix must never be imported into client code, because whatever ships to the browser is readable by anyone.</p>
+    <h3>Secrets at larger scale</h3>
+    <p>Cloud platforms offer central configuration and secret stores, such as AWS Secrets Manager and Parameter Store, Google Secret Manager or HashiCorp Vault. They handle who can read which secret, audit access and support <strong>rotation</strong>: replacing keys on a schedule, so a leaked key, whether from your app or the provider, stops working soon.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="DNS and domains" data-short="Part 6 · DNS">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>DNS and domains</h2>
+    <p>The Domain Name System maps names people can remember to the IP addresses computers route to. Most deployment surprises with domains come down to caching.</p></div></div></header>
+  <div class="col">
+    <h3>How a name is resolved</h3>
+    <ol>
+      <li>The browser checks its own cache, then the operating system's (which also reads the local <code>hosts</code> file).</li>
+      <li>If neither has it, the computer asks a <strong>recursive resolver</strong>, usually run by your internet provider, or a public one such as Cloudflare's 1.1.1.1 or Google's 8.8.8.8.</li>
+      <li>The resolver asks the domain's <strong>authoritative name servers</strong>, which hold the real records, caches the answer and returns it.</li>
+    </ol>
+    <p>The <code>hosts</code> file overrides DNS on one machine only. That's how you can point a name at a local server for testing, or how a school network might block a site, but it changes nothing for anyone else.</p>
+    <h3>Anatomy of a domain</h3>
+    <table>
+      <thead><tr><th>Part of <code>learn.example.com</code></th><th>Name</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>.com</code></td><td>Top-level domain (TLD)</td><td>The registry's zone</td></tr>
+        <tr><td><code>example.com</code></td><td>Apex (root) domain</td><td>What you buy from a registrar</td></tr>
+        <tr><td><code>learn.</code></td><td>Subdomain</td><td>Can point to a completely separate app or service</td></tr>
+      </tbody>
+    </table>
+    <h3>Registrar, name servers and host</h3>
+    <p>Three roles that can live in three places. The <strong>registrar</strong> is where you bought and renew the domain. The <strong>name servers</strong> hold its DNS records; you can delegate them from the registrar to a service like Cloudflare, Vercel or AWS Route 53, and after that any records set at the registrar are ignored. The <strong>host</strong> runs your app. Cloudflare can sit in the middle as a proxy that terminates HTTPS, caches content and filters attacks, or pass traffic straight through in DNS-only mode so the host provides the HTTPS certificate.</p>
+    <h3>Common record types</h3>
+    <table>
+      <thead><tr><th>Record</th><th>Points a name to</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td>A / AAAA</td><td>An IPv4 / IPv6 address</td><td>The apex domain to a server</td></tr>
+        <tr><td>CNAME</td><td>Another name</td><td><code>www</code> to your platform's hostname</td></tr>
+        <tr><td>MX</td><td>Mail servers</td><td>Receiving email at your domain</td></tr>
+        <tr><td>TXT</td><td>Arbitrary text</td><td>Proving ownership (e.g. Google Search Console), SPF, DKIM, DMARC</td></tr>
+        <tr><td>NS</td><td>Name servers</td><td>Delegating the domain's DNS</td></tr>
+      </tbody>
+    </table>
+    <h3>Choosing a canonical domain</h3>
+    <p><code>www</code> is just a subdomain, so <code>www.example.com</code> and <code>example.com</code> could be different sites. Pick one as <strong>canonical</strong>, the official address, and send the other to it. That takes two things: a DNS record so the other name resolves at all, and an HTTP redirect (301) so visitors and search engines end up on the canonical one. A redirect alone does nothing if the name doesn't resolve, because there's no server to answer.</p>
+    <p>One technical catch: the DNS standard doesn't allow a CNAME at the apex, because the apex must also hold records such as MX and NS. Providers work around it with ALIAS, ANAME or "CNAME flattening" records, or you use an A record to an IP address.</p>
+    <h3>TTL and "propagation"</h3>
+    <p>When you change a record, the name servers have the new value immediately. What takes time is resolvers around the world letting their cached copies expire. Each record carries a <strong>time to live (TTL)</strong>, the number of seconds a resolver may cache it. "Propagation" is just those caches expiring one by one. Planning a migration to a new host or email provider? Lower the TTL a day or more beforehand, so caches hold the old value only briefly when you switch.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Change a record, watch the caches</b><span>Set the TTL, change the IP, run the clock</span></div><div class="pb" data-plate="dns"></div>
+    <figcaption class="pn">Six resolvers around the world, each cached the old address at a different moment. Each switches to the new address only when its cached copy expires. The addresses are documentation examples.</figcaption></div></figure>
+  <div class="col">
+    <h3>What's public</h3>
+    <p>DNS records are public by design. That's how services verify your TXT records. Registration details are public too, through WHOIS and RDAP lookups, unless you enable the registrar's privacy protection. Check your own domains, and use a propagation checker to see what resolvers in different countries currently return.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Email that arrives" data-short="Part 7 · Email">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Email that arrives</h2>
+    <p>Anyone can put your address in an email's From line. SPF, DKIM and DMARC are DNS records that let receiving servers check whether a message really came from you, and decide what to do when it didn't.</p></div></div></header>
+  <div class="col">
+    <p>Your app sends transactional email, such as sign-in codes and receipts, and maybe newsletters. Open any email's "show original" view and you'll find several sender fields (From, Reply-To, the envelope sender), all of which can be forged. These three records, usually published as TXT records, are the defence:</p>
+    <table>
+      <thead><tr><th>Record</th><th>What it publishes</th><th>What the receiver checks</th></tr></thead>
+      <tbody>
+        <tr><td>SPF (Sender Policy Framework)</td><td>Which servers may send mail for your domain</td><td>Is the sending server's IP on the list?</td></tr>
+        <tr><td>DKIM (DomainKeys Identified Mail)</td><td>A public key</td><td>Does the message's signature verify with that key? The sender signs with the matching private key.</td></tr>
+        <tr><td>DMARC</td><td>A policy (none, quarantine or reject) and where to send reports</td><td>Did SPF or DKIM pass <em>and</em> match the From domain? If not, apply the policy.</td></tr>
+      </tbody>
+    </table>
+    <p>DMARC also asks receivers to send you aggregate reports. They can arrive daily from every major provider, so send them to a dedicated address or a reporting service rather than your personal inbox.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Forge an email</b><span>Pick a sender and a policy</span></div><div class="pb" data-plate="mail"></div>
+    <figcaption class="pn">A receiving server checks one message against example.com's published records. Real receivers weigh many more signals, but this is the core of the decision.</figcaption></div></figure>
+  <div class="col">
+    <h3>Getting into the inbox, not just past the checks</h3>
+    <ul>
+      <li><strong>Unsubscribe, two ways</strong>: a link in the email body, and a <code>List-Unsubscribe</code> header so mail apps can show their own one-click unsubscribe button. Since 2024, Gmail and Yahoo require one-click unsubscribe from bulk senders.</li>
+      <li><strong>A physical postal address</strong> in marketing email; the US CAN-SPAM Act requires one. A business address, a PO box or a registered virtual mailbox works, as can the address of a platform sending on your behalf.</li>
+      <li><strong>A low spam-complaint rate.</strong> Gmail's bulk-sender guidelines ask senders to stay below 0.3% of messages reported as spam, and ideally under 0.1%. Above that, more of your mail goes to spam.</li>
+      <li><strong>A clean list</strong>: remove addresses that bounce or never engage, and send fewer, better emails.</li>
+      <li><strong>Separate sending domains</strong>: many teams send marketing from a subdomain such as <code>news.example.com</code>, so a bad campaign can't damage the reputation of the main domain that delivers sign-in codes.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Git workflow and CI/CD" data-short="Part 8 · Git and CI/CD">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Git workflow and CI/CD</h2>
+    <p>Continuous integration and continuous deployment add automated steps between a commit and production. Each step makes the path harder for broken code and easier for good code.</p></div></div></header>
+  <div class="col">
+    <h3>A simple branch setup that works</h3>
+    <ul>
+      <li>Keep <code>main</code> deployable. The platform deploys automatically on every merge to it; alternatives are manual deploys or a schedule.</li>
+      <li>Do work on feature branches, or a <code>dev</code> branch, and merge to <code>main</code> through pull requests.</li>
+      <li>Add branch rules in GitHub or GitLab: no direct pushes to <code>main</code>, checks must pass, and optionally a required review.</li>
+      <li>Add a staging environment when you need it: healthcare and finance where mistakes are costly, or non-technical stakeholders who want to click through changes before they go live. Otherwise it's another environment to maintain.</li>
+    </ul>
+    <p>Watch build costs: some platforms build every commit to <code>main</code> even when deploys are manual. Open-source projects often add conventions on top, such as a <code>CONTRIBUTING.md</code>, issue templates and a contributor licence agreement (CLA) that must be signed before a merge.</p>
+    <h3>Static checks: cheap, fast, strict</h3>
+    <table>
+      <thead><tr><th>Check</th><th>Catches</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td>Type checking</td><td>Wrong types, references to things that don't exist</td><td><code>tsc</code>, mypy, pyright</td></tr>
+        <tr><td>Linting</td><td>Bad patterns, unused variables</td><td>ESLint, Ruff, Stylelint for CSS</td></tr>
+        <tr><td>Formatting</td><td>Inconsistent style (pass or fail; CI doesn't fix it)</td><td>Prettier, Black</td></tr>
+        <tr><td>Dependency and licence checks</td><td>Vulnerable packages, licences you can't use commercially</td><td>Dependabot, npm audit, licence scanners</td></tr>
+        <tr><td>Custom rules</td><td>Anything that could destroy your app or rot your code</td><td>No raw colours, no hard deletes, no destructive migrations, restricted imports to enforce a data-access layer, no missing env vars</td></tr>
+      </tbody>
+    </table>
+    <p>If you code with agents, don't just tell them a rule; enforce it with a check. Ask an agent which mistakes keep recurring in your code base, then turn each one into a lint rule.</p>
+    <h3>Tests</h3>
+    <ul>
+      <li><strong>Unit tests</strong>: one function or module in isolation.</li>
+      <li><strong>Integration tests</strong>: one action through real components, such as an API call that hits a test database.</li>
+      <li><strong>End-to-end tests</strong>: a whole user journey in a real browser (sign up, buy something, change settings), with tools such as Playwright or Cypress.</li>
+      <li><strong>Agent-driven tests</strong>: a newer option where you describe journeys in plain English and an AI agent clicks through them and records what happened.</li>
+    </ul>
+    <p>Fast checks run on every push; slow end-to-end suites can run on merges to <code>main</code>, nightly, or before a scheduled release. Separating logic from display makes both easier to test.</p>
+    <h3>Many agents, one deploy train</h3>
+    <p>With several agents working in parallel, each in its own Git worktree on its own small issue, every merge can trigger a build. Running every full check in every worktree at once can also overload your machine. One fix: agents run the tests relevant to their change and merge to <code>main</code>, while production deploys on a schedule, every few hours, after the full suite passes once. A team would add review gates; a solo developer can keep it this lean.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Database migrations" data-short="Part 9 · Migrations">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Database migrations</h2>
+    <p>Changing a production database means transforming real data while the app keeps running. Most deployment disasters are migration disasters, so make every change small, tested and reversible.</p></div></div></header>
+  <div class="col">
+    <h3>Test with realistic data</h3>
+    <p>A migration that runs cleanly on an empty local database can fail in production on data you didn't think of: a null in an optional column, a duplicate that breaks a new unique index. Seed your local database with generated data covering every shape that production can contain: optional fields set and unset, empty strings, edge-case lengths. An AI agent can write the seeding script.</p>
+    <h3>Make it reversible, then roll forward</h3>
+    <p>If a release breaks and you roll back the code, the database schema doesn't roll back with it, so the old code may not match the new schema. Write a <code>down</code> step for every migration. But undoing a change can destroy data written since: drop the new <code>comments</code> table and every comment posted since the release is gone. So in practice you <strong>roll forward</strong>: ship a new migration (version 3) that undoes the problem in version 2 without losing data, just as Git reverts with a new commit.</p>
+    <h3>Never change structure and data in one step: expand and contract</h3>
+    <p>Say <code>zip</code> is stored as an integer and must become text, so 02134 stops losing its leading zero. Renaming or retyping the column in one migration breaks every running instance still using the old name. Instead:</p>
+    <ol>
+      <li><strong>Expand</strong>: add <code>zip_code TEXT</code>. Old code ignores it.</li>
+      <li><strong>Dual write</strong>: deploy code that writes both columns and reads the new one when it's filled.</li>
+      <li><strong>Backfill</strong>: copy existing values across in batches.</li>
+      <li><strong>Switch</strong>: deploy code that only uses <code>zip_code</code>.</li>
+      <li><strong>Contract</strong>: once nothing reads <code>zip</code>, drop it in a later release.</li>
+    </ol>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Rename a column during a rolling deploy</b><span>One step, or expand and contract</span></div><div class="pb" data-plate="migrate"></div>
+    <figcaption class="pn">Four app instances are replaced one at a time while requests keep arriving, so old and new code run side by side for a while. Version skew is unavoidable during a rollout; the question is whether your schema tolerates it.</figcaption></div></figure>
+  <div class="col">
+    <h3>And always: backups</h3>
+    <p>Hosted databases usually take daily backups with point-in-time recovery. Know how long they're kept, test a restore before you need one, and keep an off-site copy in another account or region. A backup you've never restored is a hope, not a plan.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="Shipping safely" data-short="Part 10 · Shipping safely">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>Shipping safely</h2>
+    <p>Even with every check, some bugs only appear in production. Release strategies limit how many users a bad release reaches and how fast you can undo it.</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Strategy</th><th>How it works</th><th>Rollback</th></tr></thead>
+      <tbody>
+        <tr><td>All at once</td><td>Replace every instance with the new version</td><td>Redeploy the old version; everyone was exposed</td></tr>
+        <tr><td>Rolling</td><td>Replace instances a few at a time</td><td>Stop and roll back; old and new run side by side meanwhile</td></tr>
+        <tr><td>Blue/green</td><td>Run the new version beside the old, then switch all traffic</td><td>Instant: switch traffic back to the old environment</td></tr>
+        <tr><td>Canary</td><td>Send a small share of traffic (say 5%) to the new version, watch error rates, then widen</td><td>Only the canary share was exposed; shift it back</td></tr>
+        <tr><td>Feature flags</td><td>Ship the code switched off, turn it on for chosen users</td><td>Turn the flag off, no deploy needed</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · Release a bad build</b><span>Choose a strategy, then release</span></div><div class="pb" data-plate="release"></div>
+    <figcaption class="pn">The new version fails 30% of its requests. Monitoring needs a few minutes to notice, then the release is undone. The area under each curve is the number of failed requests your users saw.</figcaption></div></figure>
+  <div class="col">
+    <h3>Version skew</h3>
+    <p>During any rollout, and long after for anyone with a stale browser tab or an old mobile app, different versions of your code talk to each other. An old JavaScript bundle calls an API that was just changed; a new server reads a cache entry written by old code. Defend against it by keeping APIs <strong>backward compatible</strong> for at least one release (add fields, don't remove or rename them), versioning breaking changes, and using expand–contract for the database. Some platforms offer skew protection that routes a client's requests to the version it loaded.</p>
+    <h3>Logs, alerts and analytics</h3>
+    <p>Once live, you need to see what's happening without being there. Use structured logs with a request ID on every line, alerts on error rates and latency that page a human, and product analytics so you know whether a feature is used at all. Never log secrets or personal data. Monitoring, backups and deeper security are the next lecture's subject.</p>
+    <h3>Summary</h3>
+    <table>
+      <thead><tr><th>Layer</th><th>Do this first</th></tr></thead>
+      <tbody>
+        <tr><td>Where it runs</td><td>A managed platform plus a hosted database</td></tr>
+        <tr><td>Packaging</td><td>Docker Compose for local; containers in production when the platform needs them</td></tr>
+        <tr><td>Infrastructure</td><td>Infrastructure as code once there's more than one environment or service to keep in sync</td></tr>
+        <tr><td>Config</td><td><code>.env.example</code> committed, no fallbacks, validation at boot</td></tr>
+        <tr><td>Domains and email</td><td>One canonical domain; SPF, DKIM and DMARC before sending any email</td></tr>
+        <tr><td>Pipeline</td><td>No direct pushes to main; type checks, lint and tests on every PR</td></tr>
+        <tr><td>Database</td><td>Realistic local data, expand–contract, roll forward, tested backups</td></tr>
+        <tr><td>Release</td><td>Canary or blue/green with a one-click rollback; backward-compatible APIs</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. The fallback bug.</strong> Production logs show users can forge session tokens. The code contains <code>const secret = process.env.JWT_SECRET ?? "changeme"</code>. What happened, and what two changes prevent it?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Production is missing <code>JWT_SECRET</code>, so the app signs tokens with "changeme", which is in the source code. Remove the fallback, and validate required variables at startup so the app refuses to boot without them.</p></details></div>
+    <div class="ex"><p><strong>2. DNS cut-over.</strong> Your A record has a TTL of 86,400 seconds. You're moving to a new host on Friday. What should you do, and when?</p>
+      <details class="sol"><summary>Show the solution</summary><p>At least a day before (longer than the current 24-hour TTL), lower the TTL to something like 300 seconds, so every resolver's cached copy carries the short TTL. On Friday, change the record: caches pick up the new address within about five minutes. Keep the old host running until traffic to it stops, then raise the TTL again.</p></details></div>
+    <div class="ex"><p><strong>3. Why both?</strong> You redirect <code>www.example.com</code> to <code>example.com</code> in your app, but visitors to <code>www</code> see "server not found". What's missing?</p>
+      <details class="sol"><summary>Show the solution</summary><p>A DNS record for <code>www</code>, such as a CNAME to your host. Without it the name doesn't resolve, so no server ever receives the request and the redirect never runs.</p></details></div>
+    <div class="ex"><p><strong>4. Spoofed mail.</strong> Customers receive phishing emails "from" your domain. You publish SPF and DKIM. What's still missing?</p>
+      <details class="sol"><summary>Show the solution</summary><p>A DMARC record with an enforcing policy. SPF and DKIM let receivers check, but without DMARC they decide for themselves what to do with failures, and SPF alone doesn't check the visible From address. Publish <code>p=none</code> with reporting first, fix any legitimate senders that fail, then move to <code>quarantine</code> and finally <code>reject</code>.</p></details></div>
+    <div class="ex"><p><strong>5. Plan a migration.</strong> You need to split <code>name</code> into <code>first_name</code> and <code>last_name</code> on a 20-million-row table without downtime. List the releases.</p>
+      <details class="sol"><summary>Show the solution</summary><p>(1) Add the two nullable columns. (2) Deploy code that writes all three and reads the new ones when present. (3) Backfill in batches, during quiet hours, with progress tracking. (4) Deploy code that reads and writes only the new columns. (5) In a later release, once nothing reads <code>name</code>, drop it. Each step can be rolled back without losing data.</p></details></div>
+    <div class="ex"><p><strong>6. Pick a release strategy.</strong> A payments change can't be fully tested outside production. What do you use?</p>
+      <details class="sol"><summary>Show the solution</summary><p>A feature flag plus a canary: ship the code switched off, enable it for internal users, then 1%, 5%, 25% of traffic while watching payment success rates and errors, with an automatic rollback threshold. The flag gives an instant off switch without a deploy.</p></details></div>
+
+    <h3>Further reading</h3>
+    <ul>
+      <li>The Twelve-Factor App (12factor.net), especially "Config", "Dev/prod parity" and "Disposability".</li>
+      <li>Docker's documentation on Compose files and profiles.</li>
+      <li>Google's email sender guidelines (2024) and RFC 7489 on DMARC.</li>
+      <li>Cloudflare Learning Center articles on DNS, TTL and CNAME flattening.</li>
+      <li>Martin Fowler's articles on blue-green deployment, canary release and parallel change (expand and contract).</li>
+      <li><em>Accelerate</em> by Nicole Forsgren, Jez Humble and Gene Kim (2018), on the research behind continuous delivery.</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>That's the whole book.</h2><p>Mark it finished to shelve it with a ribbon, or go back to the library.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#system-design">Back to the System Design shelf</a></div>
+  </div><div class="ft"></div></div>
+</section>

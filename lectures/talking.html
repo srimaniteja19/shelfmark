@@ -1,0 +1,270 @@
+<div class="cover-art" data-plate="cover" aria-label="A probability distribution over next tokens being cut down by sampling settings"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Part 2 of the course is about building with models. It starts with the most basic interface: what you send and how the reply is chosen. Good prompts, the right sampling settings, structured outputs and tool calls are the difference between a demo that works once and a feature that works every time.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Write prompts with clear instructions, context, examples and an output format.</li>
+        <li>Decide what belongs in the system prompt and what in the user message.</li>
+        <li>Choose temperature and top-k, top-p or min-p settings for a task.</li>
+        <li>Get reliable JSON out of a model with schemas, and validate it.</li>
+        <li>Explain the tool-calling loop and write good tool definitions.</li>
+        <li>Decide between better prompting, retrieval and fine-tuning.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Prompting basics</td><td>Say what you want, give context, show examples</td></tr>
+        <tr><td>2</td><td>Few-shot examples</td><td>Examples teach format and judgement better than rules</td></tr>
+        <tr><td>3</td><td>System and user prompts</td><td>Standing instructions versus this request</td></tr>
+        <tr><td>4</td><td>Temperature</td><td>How adventurous the next-token choice is</td></tr>
+        <tr><td>5</td><td>Top-k, top-p and min-p</td><td>Cut off the unlikely tail before sampling</td></tr>
+        <tr><td>6</td><td>Structured outputs</td><td>JSON that always matches your schema</td></tr>
+        <tr><td>7</td><td>Tool calling</td><td>The model asks; your code acts</td></tr>
+        <tr><td>8</td><td>Prompting or fine-tuning?</td><td>Climb the cheapest rung that works</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Prompting basics" data-short="Part 1 · Prompting basics">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Prompting basics</h2>
+    <p>A model only knows what is in its training and in your request. Treat it like a capable new colleague who has never seen your project: say exactly what you want, why, for whom, and in what shape.</p>
+    <p class="orig">Original series: lesson 41, Prompting Basics: Instructions, Examples, and Few-Shot</p></div></div></header>
+  <div class="col">
+    <p>"Summarise this ticket" leaves the model to guess: how long? for whom? what matters? It will guess something reasonable and generic. Most bad outputs are reasonable answers to an underspecified question.</p>
+    <h3>The parts of a good prompt</h3>
+    <ul>
+      <li><strong>Task</strong>: the instruction, stated directly. "Classify this support ticket into one of five categories."</li>
+      <li><strong>Context</strong>: who the output is for, why it's needed, what good looks like. "Agents use this to route tickets in under a second."</li>
+      <li><strong>Inputs</strong>: the material to work on, clearly separated from the instructions (for example inside XML-style tags such as <code>&lt;ticket&gt;</code>).</li>
+      <li><strong>Constraints</strong>: what to do in edge cases, what not to do. "If no category fits, use 'other'. Never invent an order number."</li>
+      <li><strong>Output format</strong>: exactly what to return. "Reply with only the category name."</li>
+      <li><strong>Examples</strong>: a few input and output pairs (Part 2).</li>
+    </ul>
+    <p>Positive instructions work better than prohibitions ("write in plain prose" rather than "don't use markdown"), and explaining <em>why</em> helps the model generalise to cases your rules didn't cover.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Assemble a prompt</b><span>Toggle the parts</span></div><div class="pb" data-plate="assemble"></div>
+    <figcaption class="pn">The same ticket-classification task with each part switched on or off. Every missing part is something the model has to guess.</figcaption></div></figure>
+  <div class="col">
+    <h3>Iterate against examples</h3>
+    <p>Prompting is an empirical loop: write a prompt, run it on 20 to 50 realistic inputs (including awkward ones), read every output, fix the prompt where it failed, repeat. Keep those inputs: they become your eval set (Module 15). Changing a prompt without rerunning them is how fixes for one case break three others.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Few-shot examples" data-short="Part 2 · Few-shot">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Few-shot examples</h2>
+    <p>Showing a model a handful of worked examples is often the quickest way to get the format, tone and judgement you want. It's called few-shot prompting; with no examples, zero-shot.</p>
+    <p class="orig">Original series: lesson 41, Prompting Basics: Instructions, Examples, and Few-Shot</p></div></div></header>
+  <div class="col">
+    <pre data-lang="text">Classify each ticket as billing, bug, account, feature or other.
+
+&lt;example&gt;
+Ticket: I was charged twice for March.
+Category: billing
+&lt;/example&gt;
+&lt;example&gt;
+Ticket: The export button does nothing on Safari.
+Category: bug
+&lt;/example&gt;
+&lt;example&gt;
+Ticket: Can you add dark mode?
+Category: feature
+&lt;/example&gt;
+
+Ticket: {new ticket}
+Category:</pre>
+    <ul>
+      <li><strong>Make examples diverse</strong>. If all three are short and polite, the model will struggle with a long angry one. Include the tricky cases you actually see.</li>
+      <li><strong>Balance them</strong>. Five billing examples and one bug example nudge the model towards "billing".</li>
+      <li><strong>Watch for copying</strong>. Models can copy surface features of examples, such as length or a particular phrase. Vary them.</li>
+      <li><strong>Mark them clearly</strong> as examples, so the model doesn't confuse them with the real input.</li>
+    </ul>
+    <p>The ability to learn a task from examples in the prompt, without any training, is called <strong>in-context learning</strong>. It was the headline finding of the GPT-3 paper in 2020, titled <em>Language Models are Few-Shot Learners</em>.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="System and user prompts" data-short="Part 3 · System prompts">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>System and user prompts</h2>
+    <p>The system prompt sets standing instructions from the application: who the assistant is, its rules and its context. The user message carries this particular request. Models are trained to give the system prompt more authority.</p>
+    <p class="orig">Original series: lesson 42, System Prompts vs. User Prompts</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Put in the system prompt</th><th>Put in the user message</th></tr></thead>
+      <tbody>
+        <tr><td>Role and audience: "You support customers of a bike shop"</td><td>The actual question</td></tr>
+        <tr><td>Rules that hold for every turn: tone, refusals, format</td><td>Documents or data for this request</td></tr>
+        <tr><td>Stable context: product facts, policies, tool guidance</td><td>Per-request instructions</td></tr>
+        <tr><td>Today's date and the user's locale, if the app knows them</td><td>Anything the user typed</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Authority</strong>: models are trained to follow the system prompt over conflicting user requests. That's useful, but it is not a security boundary: a determined user or a malicious document can still talk a model out of its instructions (prompt injection, Module 16). Never put secrets in a system prompt, and enforce real permissions in code.</li>
+      <li><strong>Cost</strong>: the system prompt is resent on every request. Keep it as long as it needs to be, no longer, and put it first so providers can cache it (Module 14).</li>
+      <li><strong>Untrusted input stays in the user turn</strong>, clearly marked, so the model treats it as data to work on rather than instructions to follow.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Temperature" data-short="Part 4 · Temperature">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Temperature</h2>
+    <p>Temperature rescales the model's next-token probabilities before sampling. Low temperature makes the likely tokens even likelier, so output is predictable; high temperature flattens the odds, so output varies more, and errs more.</p>
+    <p class="orig">Original series: lesson 43, Temperature for Predictable Output</p></div></div></header>
+  <div class="col">
+    <p>The model outputs a score (a logit) for every token. To turn scores into probabilities, divide each by the temperature <i>T</i> and apply a softmax:</p>
+    <div class="formula">P(token <i>i</i>) = exp(<i>z</i><sub><i>i</i></sub> / <i>T</i>) / Σ<sub><i>j</i></sub> exp(<i>z</i><sub><i>j</i></sub> / <i>T</i>)</div>
+    <p><i>T</i> = 1 leaves the model's own probabilities unchanged. As <i>T</i> approaches 0, the top token takes all the probability (greedy decoding). <i>T</i> above 1 spreads probability onto unlikely tokens.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Turn the temperature</b><span>Sample the same prompt</span></div><div class="pb" data-plate="temp"></div>
+    <figcaption class="pn">A hand-made distribution of next words after "Our new coffee shop is called", with ten samples drawn at the chosen temperature.</figcaption></div></figure>
+  <div class="col">
+    <table>
+      <thead><tr><th>Task</th><th>Temperature</th></tr></thead>
+      <tbody>
+        <tr><td>Extraction, classification, code, maths</td><td>Low (0 to 0.3)</td></tr>
+        <tr><td>General chat and writing</td><td>Middle (around 0.7 to 1)</td></tr>
+        <tr><td>Brainstorming names, varied ideas</td><td>Higher (1 to 1.3); filter the results</td></tr>
+      </tbody>
+    </table>
+    <p>Temperature 0 is not a guarantee of identical outputs. Tiny numerical differences on GPUs and batching on the provider's servers can still change results between runs. And some reasoning models fix or restrict sampling settings; check your provider's documentation.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Top-k, top-p and min-p" data-short="Part 5 · Top-k, top-p, min-p">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Top-k, top-p and min-p</h2>
+    <p>Even at a sensible temperature, the long tail of thousands of unlikely tokens adds up, and one bad pick can derail a sentence. Truncation methods cut the tail off before sampling.</p>
+    <p class="orig">Original series: lesson 44, Top-K, Top-P, and Min-P Sampling</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Top-k</strong>: keep only the <i>k</i> most likely tokens. Simple, but a fixed <i>k</i> is too many when the model is confident and too few when many continuations are fine.</li>
+      <li><strong>Top-p</strong> (nucleus sampling, Holtzman and colleagues, 2019): keep the smallest set of top tokens whose probabilities add up to <i>p</i>, such as 0.9. The set shrinks when the model is confident and grows when it isn't.</li>
+      <li><strong>Min-p</strong> (2024): keep tokens whose probability is at least a fraction of the top token's, for example 10% of it. It adapts like top-p and holds up better at high temperatures.</li>
+    </ul>
+    <p>After cutting, the remaining probabilities are rescaled to sum to 1 and one token is sampled. In practice, change one setting at a time: most APIs default sensibly, and adjusting temperature and top-p together makes results hard to reason about.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Cut the tail</b><span>Pick a method</span></div><div class="pb" data-plate="trunc"></div>
+    <figcaption class="pn">The same hand-made distribution. Greyed-out words can't be picked; the kept ones are rescaled.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Structured outputs" data-short="Part 6 · Structured outputs">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Structured outputs</h2>
+    <p>When code reads the model's output, free text isn't good enough. Ask for JSON that matches a schema, use the provider's structured-output mode where available, and validate everything anyway.</p>
+    <p class="orig">Original series: lesson 45, Structured Outputs with JSON Schemas</p></div></div></header>
+  <div class="col">
+    <p>A <strong>JSON Schema</strong> describes the shape you need: field names, types, allowed values, required fields.</p>
+    <pre data-lang="javascript">{
+  "type": "object",
+  "properties": {
+    "category": { "type": "string", "enum": ["billing", "bug", "account", "feature", "other"] },
+    "priority": { "type": "integer", "minimum": 1, "maximum": 4 },
+    "summary":  { "type": "string", "maxLength": 120 }
+  },
+  "required": ["category", "priority", "summary"],
+  "additionalProperties": false
+}</pre>
+    <p>There are three levels of reliability:</p>
+    <ol>
+      <li><strong>Ask nicely</strong> in the prompt, with an example. Usually works, sometimes adds a chatty sentence or a trailing comma.</li>
+      <li><strong>JSON mode</strong>: the provider guarantees syntactically valid JSON, but not your schema.</li>
+      <li><strong>Constrained decoding</strong>: at every step, tokens that would break the schema are masked out before sampling, so the output must match. Several providers and open-source servers offer this for a supported subset of JSON Schema.</li>
+    </ol>
+    <p>Even then, validate on your side: a schema can't check that the summary is accurate or the priority sensible, and constraints can push a model into a valid but wrong answer. When validation fails, retry with the error message included, and log it.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Validate the output</b><span>Edit the JSON or pick a sample</span></div><div class="pb" data-plate="schema"></div>
+    <figcaption class="pn">A small validator for the schema above, running in your browser. The samples show the kinds of mistakes models make when only asked nicely.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Tool calling" data-short="Part 7 · Tool calling">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Tool calling</h2>
+    <p>With tool calling, the model can ask your application to run a function, such as a search, a database query or a calculation, and then continue with the result. The model never runs anything itself: it writes a request, and your code decides.</p>
+    <p class="orig">Original series: lesson 46, Tool Calling</p></div></div></header>
+  <div class="col">
+    <p>You describe each tool with a name, a description and a JSON Schema for its inputs. When the model decides a tool would help, it stops and returns a structured call instead of text. Your code runs the function, sends back the result, and the model continues. One user question may take several rounds.</p>
+    <pre data-lang="javascript">{
+  "name": "get_order_status",
+  "description": "Look up the shipping status of one order by its ID. Use when the customer asks where their order is.",
+  "input_schema": {
+    "type": "object",
+    "properties": { "order_id": { "type": "string", "description": "Order ID such as A-10442" } },
+    "required": ["order_id"]
+  }
+}</pre>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Step through a tool call</b><span>Next step</span></div><div class="pb" data-plate="tools"></div>
+    <figcaption class="pn">A scripted example of the message flow. The exact field names differ between providers; the loop is the same everywhere.</figcaption></div></figure>
+  <div class="col">
+    <ul>
+      <li><strong>Descriptions are prompts.</strong> The model chooses tools by reading their names and descriptions. Say what the tool does, when to use it, and what its inputs mean.</li>
+      <li><strong>Return useful errors.</strong> "Order not found: IDs look like A-12345" lets the model recover; a stack trace doesn't.</li>
+      <li><strong>Validate arguments</strong> before acting, and check permissions in code. Treat tool output as untrusted input too: a web page a tool fetched can contain instructions aimed at the model (Module 16).</li>
+      <li><strong>Gate risky actions</strong> such as payments, deletions and sending messages behind confirmation (Module 13).</li>
+    </ul>
+    <p>Tool calling is the foundation of agents (Module 9): an agent is a model calling tools in a loop until the job is done.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Prompting or fine-tuning?" data-short="Part 8 · Fine-tuning">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Prompting or fine-tuning?</h2>
+    <p>Fine-tuning further trains a model on your examples. It's powerful for teaching a consistent behaviour or style, poor for teaching facts, and slower to change than a prompt. Climb the cheapest rung that works.</p>
+    <p class="orig">Original series: lesson 47, Prompting vs. Fine-Tuning: When Each Wins</p></div></div></header>
+  <div class="col">
+    <ol>
+      <li><strong>Better prompt</strong>: clear instructions and format. Minutes to change.</li>
+      <li><strong>Few-shot examples</strong>: show the behaviour. Minutes.</li>
+      <li><strong>Retrieval</strong> (Modules 7 and 8): when the model lacks facts, especially ones that change.</li>
+      <li><strong>Fine-tuning</strong>: when you need a consistent behaviour, format or style across thousands of requests; when a long prompt is costing you on every call; or to make a small model do one narrow task as well as a large one.</li>
+    </ol>
+    <p>Fine-tuning doesn't reliably add knowledge: a model fine-tuned on your product docs will still misremember details, and you'd have to retrain whenever they change. Retrieval suits facts; fine-tuning suits behaviour.</p>
+    <p><strong>LoRA</strong> (low-rank adaptation) makes fine-tuning cheap: freeze the model and train small add-on matrices, often under 1% of the parameters. Several adapters can share one base model. Providers also offer hosted fine-tuning for some models, and preference-based fine-tuning (like DPO, Module 1) for "this answer, not that one" data.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Which rung?</b><span>Tick what's true</span></div><div class="pb" data-plate="ladder"></div>
+    <figcaption class="pn">A rough guide that weighs the questions that usually decide it.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Fix the prompt.</strong> "Summarise this meeting transcript." Add the three most valuable missing parts.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Audience and purpose (for example, for people who missed the meeting, to see decisions and their tasks); output format and length (decisions, action items with owners and dates, open questions, under 150 words); and constraints (only include what's in the transcript; mark unclear owners as "unassigned").</p></details></div>
+    <div class="ex"><p><strong>2. Where does it go?</strong> The user's uploaded PDF, the company's refund policy, and "always answer in British English": system or user?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The refund policy and the language rule are standing context: system prompt. The uploaded PDF is untrusted, request-specific input: user turn, clearly marked as a document.</p></details></div>
+    <div class="ex"><p><strong>3. Temperature.</strong> An extraction pipeline sometimes returns different fields for the same invoice. What do you change first?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Lower the temperature (to 0 or near it) and use structured outputs with a schema. Then look at the prompt: ambiguity in the instructions also shows up as inconsistency.</p></details></div>
+    <div class="ex"><p><strong>4. Top-p.</strong> With top-p 0.9, why does the number of candidate tokens change from step to step?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Top-p keeps the smallest set of tokens whose probabilities reach 0.9. When the model is confident, one or two tokens reach 0.9; when many continuations are plausible, it takes dozens.</p></details></div>
+    <div class="ex"><p><strong>5. Tool safety.</strong> A model calls <code>refund_order</code> with an amount larger than the order total. Whose job is it to stop that?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Your code's. Validate arguments and check business rules and permissions before executing any tool, and require confirmation for risky actions. The model proposes; the application decides.</p></details></div>
+    <div class="ex"><p><strong>6. Fine-tune?</strong> You want a model to know your 2,000-page product manual, which changes monthly. Fine-tune or retrieve?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Retrieve. Fine-tuning doesn't reliably store facts, and you'd need to retrain every month. Retrieval fetches the current pages and lets the model cite them.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="41">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/prompting_basics.htm" target="_blank" rel="noopener">Prompting Basics: Instructions, Examples, and Few-Shot</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/system_prompts_vs_user_prompts.htm" target="_blank" rel="noopener">System Prompts vs. User Prompts</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/temperature_predictable_output.htm" target="_blank" rel="noopener">Temperature for Predictable Output</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/top_k_top_p_min_p.htm" target="_blank" rel="noopener">Top-K, Top-P, and Min-P Sampling</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/structured_outputs_json_schema.htm" target="_blank" rel="noopener">Structured Outputs with JSON Schemas</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/tool_calling.htm" target="_blank" rel="noopener">Tool Calling</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/prompting_vs_fine_tuning.htm" target="_blank" rel="noopener">Prompting vs. Fine-Tuning: When Each Wins</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Tom Brown and colleagues, <em>Language Models are Few-Shot Learners</em> (2020).</li>
+      <li>Ari Holtzman and colleagues, <em>The Curious Case of Neural Text Degeneration</em> (2019): nucleus sampling.</li>
+      <li>Minh Nguyen and colleagues, <em>Turning Up the Heat: Min-p Sampling for Creative and Coherent LLM Outputs</em> (2024).</li>
+      <li>Anthropic and OpenAI prompt engineering guides (official documentation).</li>
+      <li>Edward Hu and colleagues, <em>LoRA: Low-Rank Adaptation of Large Language Models</em> (2021).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 6 done.</h2><p>Mark it finished, then go on to Module 7 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

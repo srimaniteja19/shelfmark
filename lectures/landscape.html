@@ -1,0 +1,254 @@
+<div class="cover-art" data-plate="cover" aria-label="Models of different sizes arranged by cost and quality"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">There are thousands of models to choose from: closed and open, huge and tiny, general and specialised. This module is a field guide: what "open" really means, where open models live, what it takes to run one yourself, when a small model is the better choice, how to read benchmark claims without being fooled, and what happens when models are used carelessly, or brilliantly.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Tell open weights from open source, and read the licence questions that matter.</li>
+        <li>Find, evaluate and download models from Hugging Face.</li>
+        <li>Estimate whether a model fits on a given machine and how fast it will run.</li>
+        <li>Decide between a small and a large model, and when to use both.</li>
+        <li>Explain distillation and why it makes small models good.</li>
+        <li>Read a benchmark table sceptically: noise, contamination, saturation and fit to your task.</li>
+        <li>Recognise AI slop and avoid producing it.</li>
+        <li>Describe the 2026 Riemann Hypothesis proof and what it suggests about AI in research.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>What "open" means</td><td>Weights, code, data and licence are separate questions</td></tr>
+        <tr><td>2</td><td>Hugging Face</td><td>The shared library of models and datasets</td></tr>
+        <tr><td>3</td><td>Running models locally</td><td>Memory decides if it fits; bandwidth decides how fast</td></tr>
+        <tr><td>4</td><td>Small and large models</td><td>Use the smallest model that does the job well</td></tr>
+        <tr><td>5</td><td>Distillation</td><td>A big model teaches a small one</td></tr>
+        <tr><td>6</td><td>Reading benchmarks</td><td>A score is a sample, not a verdict</td></tr>
+        <tr><td>7</td><td>AI slop</td><td>Cheap output that wastes the reader's time</td></tr>
+        <tr><td>8</td><td>AI and the Riemann Hypothesis</td><td>A machine-checked proof nobody can yet read</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="What open means" data-short="Part 1 · Open models">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>What "open" means</h2>
+    <p>"Open model" usually means the weights are downloadable. That is not the same as open source: the training code, the data and the licence terms are separate questions, and they decide what you can actually do with it.</p>
+    <p class="orig">Original series: lesson 33, What Does Open Mean in Open AI Models?</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Release type</th><th>What you get</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td>Closed, API only</td><td>Access through the provider's service; no weights</td><td>The flagship models from Anthropic, OpenAI and Google</td></tr>
+        <tr><td>Open weights, restrictive licence</td><td>Downloadable weights with conditions on use</td><td>Meta's Llama models, whose licence restricts very large companies and certain uses</td></tr>
+        <tr><td>Open weights, permissive licence</td><td>Weights under a standard licence such as Apache 2.0 or MIT</td><td>Many Mistral and Qwen models, DeepSeek-R1 (MIT), OpenAI's gpt-oss models (Apache 2.0)</td></tr>
+        <tr><td>Fully open</td><td>Weights, training code, training data and recipes</td><td>The Allen Institute for AI's OLMo family</td></tr>
+      </tbody>
+    </table>
+    <p>The Open Source Initiative published an Open Source AI Definition (version 1.0, October 2024). It requires the freedom to use, study, modify and share the system, which in turn needs the weights, the code, and enough information about the training data to rebuild a substantially equivalent system. By that test, most "open" models are open weights, not open source.</p>
+    <h3>Why it matters to you</h3>
+    <ul>
+      <li><strong>Control</strong>: open weights let you run the model on your own hardware, keep data in-house, and pin a version that never changes or disappears.</li>
+      <li><strong>Customisation</strong>: you can fine-tune it, quantize it and inspect it.</li>
+      <li><strong>Licence terms</strong>: commercial use, user caps, attribution, acceptable-use rules, and whether outputs may train other models. Read them before building a product on a model.</li>
+      <li><strong>Trade-off</strong>: you also take on hosting, scaling, safety filtering and upgrades that an API provider would otherwise handle.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · How open is it?</b><span>Tick what's released</span></div><div class="pb" data-plate="openness"></div>
+    <figcaption class="pn">A simplified checklist. Real licences have many more clauses; this shows which questions decide what you can do.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Hugging Face" data-short="Part 2 · Hugging Face">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Hugging Face</h2>
+    <p>Hugging Face is the main public home for open models and datasets: a hub to find and download them, plus the libraries most people use to run them.</p>
+    <p class="orig">Original series: lesson 34, What Is Hugging Face?</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>The Hub</strong>: well over a million model repositories, plus datasets and demo apps ("Spaces"). Each repository is a git repo with the weight files, a config and a <strong>model card</strong>.</li>
+      <li><strong>Libraries</strong>: <code>transformers</code> (load and run thousands of architectures with a few lines), <code>datasets</code>, <code>tokenizers</code>, and tools for fine-tuning such as PEFT for LoRA.</li>
+      <li><strong>Inference services</strong>: hosted endpoints so you can call a model without managing GPUs.</li>
+    </ul>
+    <pre data-lang="python">from transformers import pipeline
+
+generate = pipeline("text-generation", model="Qwen/Qwen2.5-0.5B-Instruct")
+print(generate("Explain a context window in one sentence.", max_new_tokens=60))</pre>
+    <h3>Reading a model card</h3>
+    <p>Before you download anything, check: the licence; the base model and how it was fine-tuned; the intended uses and known limits; the evaluation results and how they were measured; the parameter count and file sizes; and the number of downloads and the uploader's reputation. Anyone can upload, and weight files can be repackaged or mislabelled. Prefer the official organisation's repository and the <code>safetensors</code> format, which can't run hidden code when loaded, unlike older pickle-based files.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Running models locally" data-short="Part 3 · Running locally">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Running models locally</h2>
+    <p>Two numbers decide whether you can run a model on your own machine: memory (does it fit?) and memory bandwidth (how fast can it read the weights for each token?).</p>
+    <p class="orig">Original series: lesson 35, Running AI Models Locally</p></div></div></header>
+  <div class="col">
+    <p>Popular tools: <strong>llama.cpp</strong> (the engine underneath many others, using the GGUF file format), <strong>Ollama</strong> (one-command download and run), <strong>LM Studio</strong> (a desktop app), and <strong>MLX</strong> on Apple silicon. Most run quantized models, which store each weight in 4 to 8 bits instead of 16 (Module 14).</p>
+    <div class="formula">memory ≈ parameters × bytes per weight + KV cache + overhead</div>
+    <p>Speed has a neat physical limit. Generating each token requires reading essentially all the weights from memory once, so for a dense model the ceiling on tokens per second is roughly memory bandwidth divided by the size of the weights. A 4-bit 8B model is about 5 GB; on a laptop with around 100 GB/s of bandwidth that caps out near 20 tokens a second, while a high-end desktop GPU with about 1 TB/s could approach 200. Real speeds land below these ceilings.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Will it run on my machine?</b><span>Pick a model, a format and a device</span></div><div class="pb" data-plate="local"></div>
+    <figcaption class="pn">Memory includes a 10% overhead and the KV cache for one conversation. Speed is the bandwidth ceiling for generating tokens; real speed is lower. Device figures are typical, not exact specs.</figcaption></div></figure>
+  <div class="col">
+    <p>Why run locally? Privacy (nothing leaves the machine), offline use, no per-token bill, and full control. Why not? Smaller models than the frontier, your own hardware and power, and no provider handling updates or safety. Many teams use both: a local or self-hosted model for routine private work and an API model for the hardest tasks.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Small and large models" data-short="Part 4 · Small vs large">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Small and large models</h2>
+    <p>Large models are smarter, slower and dearer. Small models are fast and cheap, and for many tasks good enough. The skill is matching the model to the task, and often using more than one.</p>
+    <p class="orig">Original series: lesson 36, Small vs. Large Model Trade-offs</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th></th><th>Small (a few billion parameters)</th><th>Large (frontier)</th></tr></thead>
+      <tbody>
+        <tr><td>Cost per token</td><td>Often 10 to 100 times lower</td><td>Highest</td></tr>
+        <tr><td>Speed</td><td>Fast; can run on a phone or laptop</td><td>Slower, especially with reasoning</td></tr>
+        <tr><td>Best at</td><td>Classification, extraction, routing, simple rewriting, autocomplete</td><td>Multi-step reasoning, hard code, nuanced writing, unfamiliar tasks</td></tr>
+        <tr><td>Weak at</td><td>Long reasoning chains, rare knowledge, following complex instructions</td><td>Latency-sensitive and high-volume work</td></tr>
+      </tbody>
+    </table>
+    <p>The common pattern is a <strong>cascade</strong> or <strong>router</strong>: send each request to a small model first and escalate to a large one when the task is hard or the small model is unsure. Module 13 covers routing in production; the plate below shows the economics.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · All small, all large, or route?</b><span>Change the mix and the router</span></div><div class="pb" data-plate="routing"></div>
+    <figcaption class="pn">A made-up workload of easy and hard requests with illustrative success rates and prices, so you can see the shape of the trade-off. Measure your own.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Distillation" data-short="Part 5 · Distillation">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Distillation</h2>
+    <p>Distillation trains a small "student" model to imitate a large "teacher". The student learns from the teacher's full probability distributions or its written answers, which carry much more information than plain right-or-wrong labels.</p>
+    <p class="orig">Original series: lesson 37, Model Distillation: Big Models Teaching Small Ones</p></div></div></header>
+  <div class="col">
+    <p>A plain label says "this photo is a husky". A teacher's output says "husky 70%, wolf 20%, malamute 8%, cat 0.1%". The second tells the student that huskies look a lot like wolves and nothing like cats: what Geoffrey Hinton and colleagues, in their 2015 paper on distillation, called the "dark knowledge" in the teacher's outputs. Softening the distribution with a temperature above 1 makes those small probabilities more visible to the student.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Soft labels</b><span>Raise the temperature</span></div><div class="pb" data-plate="distill"></div>
+    <figcaption class="pn">A teacher's scores for one image, turned into probabilities with a softmax at different temperatures. The hard label throws everything but the top answer away.</figcaption></div></figure>
+  <div class="col">
+    <p>For LLMs, distillation often works at the level of text: generate a large set of high-quality answers or step-by-step solutions with a strong model, then fine-tune a small model on them. When DeepSeek released R1 in January 2025, it also released smaller models distilled from R1's reasoning traces into Qwen and Llama bases, which reasoned far better than models of their size trained conventionally.</p>
+    <p>Two cautions. Many commercial terms of service forbid using a provider's outputs to train competing models. And a student inherits its teacher's mistakes and biases along with its skill.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Reading benchmarks" data-short="Part 6 · Benchmarks">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Reading benchmarks</h2>
+    <p>A benchmark score is a measurement on a sample of questions, made under particular settings. It is useful evidence, never a verdict, and the gap between two models is often smaller than the noise.</p>
+    <p class="orig">Original series: lesson 38, How to Read AI Benchmarks</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Benchmark</th><th>What it tests</th></tr></thead>
+      <tbody>
+        <tr><td>MMLU (2020)</td><td>Multiple-choice knowledge across 57 subjects; now saturated near the top</td></tr>
+        <tr><td>GPQA (2023)</td><td>Graduate-level science questions written to be hard to look up</td></tr>
+        <tr><td>SWE-bench Verified (2024)</td><td>Fixing real GitHub issues in Python repositories, checked by tests</td></tr>
+        <tr><td>Humanity's Last Exam (2025)</td><td>Very hard expert questions across many fields</td></tr>
+        <tr><td>LMArena</td><td>People compare two anonymous models' answers; results become Elo-style ratings</td></tr>
+      </tbody>
+    </table>
+    <h3>Five questions to ask</h3>
+    <ol>
+      <li><strong>Is the difference bigger than the noise?</strong> On 500 questions, a score of 80% has a margin of error of about ±3.5 points. A 2-point lead may mean nothing.</li>
+      <li><strong>Were the settings the same?</strong> Number of examples in the prompt, reasoning on or off, number of attempts, tools allowed. Vendors pick favourable settings.</li>
+      <li><strong>Could the answers have leaked into training?</strong> Public test questions end up on the web and in training data ("contamination"), inflating scores.</li>
+      <li><strong>Is it saturated?</strong> When every top model scores above 90%, the benchmark no longer separates them.</li>
+      <li><strong>Does it resemble my task?</strong> Usually not closely. Your own eval set (Module 15) beats any public leaderboard.</li>
+    </ol>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Is that lead real?</b><span>Change the scores and the test size</span></div><div class="pb" data-plate="bench"></div>
+    <figcaption class="pn">95% confidence intervals for two accuracy scores, using the normal approximation. Overlapping intervals are a rough sign the difference could be noise.</figcaption></div></figure>
+  <div class="col">
+    <p>Goodhart's law applies: when a measure becomes a target, it stops being a good measure. Labs optimise for prominent benchmarks, and models can get better at the benchmark faster than at the skill. Treat any single number with suspicion and look for agreement across several independent ones.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="AI slop" data-short="Part 7 · AI slop">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>AI slop</h2>
+    <p>"Slop" is low-effort AI output produced in bulk and published without care: content that looks like information but wastes the reader's time. It's a problem of use, not of the models themselves.</p>
+    <p class="orig">Original series: lesson 39, What Is AI Slop?</p></div></div></header>
+  <div class="col">
+    <p>You've seen it: articles padded with generic sentences that say nothing, product reviews from nobody who used the product, images with mangled hands in search results, social posts that all share the same rhythm and the same few words. It spreads because producing it costs almost nothing, while reading it costs the reader real time and erodes trust in everything around it.</p>
+    <h3>Signs of slop</h3>
+    <ul>
+      <li>Generic claims with no specifics, numbers, names or sources.</li>
+      <li>Padding: restating the question, throat-clearing introductions, conclusions that repeat the introduction.</li>
+      <li>Confident statements that are wrong or unverifiable (hallucinations, Module 1).</li>
+      <li>Formulaic structure and stock phrases repeated across unrelated pieces.</li>
+      <li>No evidence a person checked it, or had any reason to write it.</li>
+    </ul>
+    <h3>Not producing it</h3>
+    <p>The fix is the same as for any writing: have something specific to say, check every fact, cut what doesn't earn its place, and take responsibility for what you publish. AI can draft, but a person who knows the subject should decide what is true and worth saying. The same applies to code: generated code no one reviewed is slop with a build step (Module 11).</p>
+    <div class="keyidea">A useful test: would the reader be worse off if this didn't exist? If not, don't publish it, however cheap it was to make.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="AI and the Riemann Hypothesis" data-short="Part 8 · Riemann Hypothesis">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>AI and the Riemann Hypothesis</h2>
+    <p>In November 2026 a mathematician announced a proof of the Riemann Hypothesis, found working with Claude and released as machine-checked code rather than a paper. Its verification within a day, and the fact that no one can yet explain it, raise new questions about what a proof is for.</p>
+    <p class="orig">Original series: lesson 40, What Is the Riemann Hypothesis?</p></div></div></header>
+  <div class="col">
+    <h3>The problem</h3>
+    <p>Prime numbers look scattered at random, yet their overall density follows a smooth law: up to <i>x</i>, there are roughly <i>x</i> / ln <i>x</i> of them, and the function li(<i>x</i>) is an even better estimate. Bernhard Riemann showed in 1859 that the exact error in that estimate is controlled by the zeros of a function now called the Riemann zeta function, and conjectured that all its non-trivial zeros lie on one line in the complex plane. If true, the primes are as evenly spread as they could possibly be: the error stays around the size of √<i>x</i>. It is one of the Clay Mathematics Institute's seven Millennium Prize Problems.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Counting primes</b><span>Zoom out</span></div><div class="pb" data-plate="primes"></div>
+    <figcaption class="pn">The real prime count π(<i>x</i>), computed with a sieve in your browser, against the smooth estimates. The Riemann Hypothesis is equivalent to the error staying within about √<i>x</i> · ln <i>x</i>.</figcaption></div></figure>
+  <div class="col">
+    <h3>What happened</h3>
+    <ul>
+      <li>In August 2026 Anthropic reported that a research version of Claude had improved a long-standing lower bound on the fraction of the zeta function's zeros known to lie on the critical line, validated by outside experts. A partial result, not a proof, and Anthropic said it didn't expect those techniques to settle the hypothesis.</li>
+      <li>On 20 November 2026, Levent Alpöge, a mathematician at Anthropic, posted a four-page note saying he believed that, working with Claude, he had found a proof of the Riemann Hypothesis and of the Generalized Riemann Hypothesis for Dirichlet L-functions. Instead of a paper he released a library of about 17 million lines in Lean, a proof assistant that checks every logical step mechanically.</li>
+      <li>On 21 November, the Lean FRO and the Mathlib Initiative issued a joint statement certifying that both the statement and the proof are correct. Their checks: the formal statement of the hypothesis in Mathlib had been vetted by experts; dozens of people built the library and reproduced the same proof export; independent tools confirmed the proved theorem is exactly Mathlib's statement; and independent proof checkers, not only Lean's own kernel, accepted it.</li>
+    </ul>
+    <h3>Why it matters for this course</h3>
+    <ul>
+      <li><strong>Division of labour</strong>: by Alpöge's account, he chose the strategy (adapting an approach from a simpler setting), and Claude supplied much of the specialised mathematics and the heavy formal work.</li>
+      <li><strong>Verification over trust</strong>: no one had to trust the model, because a separate checker verified every step. This is the general lesson of Module 15 taken to its limit: make the output checkable.</li>
+      <li><strong>Understanding is separate from correctness</strong>: the proof is certified, but mathematicians don't yet understand why it works. Some argue a proof's real value is the insight it gives people; that work is still ahead.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Open?</strong> A model's weights are downloadable under a licence that forbids commercial use. Is it open source?</p>
+      <details class="sol"><summary>Show the solution</summary><p>No. It's open weights. Open source requires freedom to use for any purpose, and, under the OSI definition, enough code and data information to study and rebuild the system.</p></details></div>
+    <div class="ex"><p><strong>2. Fit.</strong> Will a 32B model at 4 bits fit on a 24 GB GPU with a 8,000-token conversation?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Weights: 32 billion × 0.5 bytes ≈ 16 GB, plus overhead around 1.6 GB, plus a KV cache that for a 32B-class model is around 1 to 2 GB at that length. About 19 to 20 GB: it fits, with little room to spare.</p></details></div>
+    <div class="ex"><p><strong>3. Speed.</strong> Your machine has 400 GB/s of memory bandwidth. What's the ceiling on tokens per second for a 70B model at 4 bits?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Weights ≈ 35 GB. 400 / 35 ≈ 11 tokens per second at best; expect less in practice.</p></details></div>
+    <div class="ex"><p><strong>4. Benchmarks.</strong> Model A scores 84% and model B 82% on a 300-question benchmark. Should you switch?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Not on this evidence. The 95% margin on 300 questions is about ±4 points, so the gap is within noise. Check settings and contamination, and test both on your own tasks.</p></details></div>
+    <div class="ex"><p><strong>5. Distillation.</strong> Why does training on a teacher's probabilities teach more than training on hard labels?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The probabilities encode how similar the wrong answers are to the right one, which tells the student about the structure of the task. A hard label carries only which answer was right.</p></details></div>
+    <div class="ex"><p><strong>6. Checking AI work.</strong> What made the Riemann proof trustworthy without anyone reading it, and what does that suggest for code an AI writes?</p>
+      <details class="sol"><summary>Show the solution</summary><p>An independent mechanical checker verified every step against a vetted statement of the problem. For code, the analogue is strong automated checks you trust independently of the author: tests, type checks, specifications, and review of what's being tested (Module 11).</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="33">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_open_means_in_ai_models.htm" target="_blank" rel="noopener">What Does Open Mean in Open AI Models?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_hugging_face.htm" target="_blank" rel="noopener">What Is Hugging Face?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/running_models_locally.htm" target="_blank" rel="noopener">Running AI Models Locally</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/small_vs_large_models.htm" target="_blank" rel="noopener">Small vs. Large Model Trade-offs</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/model_distillation.htm" target="_blank" rel="noopener">Model Distillation: Big Models Teaching Small Ones</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/reading_ai_benchmarks.htm" target="_blank" rel="noopener">How to Read AI Benchmarks</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_ai_slop.htm" target="_blank" rel="noopener">What Is AI Slop?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/riemann_hypothesis.htm" target="_blank" rel="noopener">What Is the Riemann Hypothesis?</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Open Source Initiative, <em>The Open Source AI Definition 1.0</em> (2024).</li>
+      <li>Geoffrey Hinton, Oriol Vinyals and Jeff Dean, <em>Distilling the Knowledge in a Neural Network</em> (2015).</li>
+      <li>DeepSeek-AI, <em>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</em> (2025).</li>
+      <li>Carlos Jimenez and colleagues, <em>SWE-bench: Can Language Models Resolve Real-World GitHub Issues?</em> (2023).</li>
+      <li>Anthropic, <em>Learning more about Claude's mathematical capabilities</em> (August 2026).</li>
+      <li>Levent Alpöge, <em>Remark</em> (20 November 2026), and the Lean FRO and Mathlib Initiative's joint statement (21 November 2026).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 5 done.</h2><p>That completes Part 1 of the course, Understand AI. Next: Part 2, Build with AI.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

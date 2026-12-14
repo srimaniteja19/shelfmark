@@ -1,0 +1,154 @@
+<div class="cover-art" data-plate="cover" aria-label="Scattered off-brand colour swatches snapping onto a tidy grid of design tokens"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Ask a model for a web page or a blog post and you get something competent and generic: the house style of the internet. This module is about the two kinds of taste a factory has to supply: visual taste, captured as a design system the model can read and a linter can enforce; and verbal taste, the voice of a person or a brand, taught by examples, by retrieval or by training a model.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain why agents drift off-brand without a design system, and how tokens stop it.</li>
+        <li>Structure a design system so a model can use it and code can check it.</li>
+        <li>Measure what makes a writing voice distinctive.</li>
+        <li>Choose between prompting, retrieval and fine-tuning to make a model sound like you.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Why factories need a design system</td><td>Without one, every run invents its own style</td></tr>
+        <tr><td>2</td><td>An AI-first design system</td><td>Tokens, rules and examples a model reads and code enforces</td></tr>
+        <tr><td>3</td><td>Teaching a model your voice</td><td>Measure the voice, then show it</td></tr>
+        <tr><td>4</td><td>Training a model to sound like you</td><td>When examples aren't enough</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Why factories need a design system" data-short="Part 1 · Why">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Why AI factories need a design system</h2>
+    <p>One agent building one page can be steered by eye. A factory producing hundreds of pages a month can't.</p>
+    <p class="orig">Original series: lesson 85, Why AI Factories Need a Design System</p></div></div></header>
+  <div class="col">
+    <p>A model asked to "make it match our site" does its best from whatever it can see: a screenshot, a few CSS files, the description in the prompt. Each run makes slightly different choices. One button is <code>#6A4AFE</code>, the next <code>#6B4BFF</code>; one card has 14 pixels of padding, the next 16; one heading is bold, another semibold. No single page looks wrong. Put fifty side by side and the brand has dissolved.</p>
+    <p>People drift too, which is why design systems exist. Agents drift faster, because they produce more, don't remember previous runs, and default to the most common patterns in their training data: the same rounded cards, purple gradients and hero sections found on countless sites.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Drift</b><span>Generate pages</span></div><div class="pb" data-plate="drift"></div>
+    <figcaption class="pn">Simulated: each generated page picks its brand colour and spacing. Without a design system, each choice is the brand value plus a little noise; with one, the agent uses named tokens. Counting distinct values shows the drift.</figcaption></div></figure>
+  <div class="col">
+    <p>A design system fixes this the same way for agents as for people: a small set of named decisions (colours, type, spacing, components) that everything uses. For a factory it does one more job: it is the <strong>source of truth for "good"</strong> from Module 11, the thing a design-check station compares every output against.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="An AI-first design system" data-short="Part 2 · AI-first">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Building your own AI-first design system</h2>
+    <p>Most design systems were written for people browsing a documentation site. An AI-first one is written for a reader that needs exact names, explicit rules and examples of right and wrong.</p>
+    <p class="orig">Original series: lesson 86, Building Your Own AI-First Design System</p></div></div></header>
+  <div class="col">
+    <h3>What goes in</h3>
+    <ul>
+      <li><strong>Tokens as data.</strong> Every colour, font, size, spacing step, radius and shadow as a named value in a machine-readable file (JSON or similar; the W3C Design Tokens Community Group published a stable shared format in 2025). Use semantic names (<code>color.action.primary</code>) on top of raw ones (<code>violet.600</code>), so the model picks by meaning.</li>
+      <li><strong>Components with contracts.</strong> For each component: what it's for, when not to use it, its props, and a minimal correct example.</li>
+      <li><strong>Rules in plain sentences.</strong> "One primary button per view." "Body text never below 16 pixels." "No carousels." Rules a model can follow and a reviewer can cite.</li>
+      <li><strong>Examples of good and bad.</strong> Approved screens and rejected ones, each with the reason. These teach taste better than rules alone, and every rejected output from the factory can become a new one.</li>
+      <li><strong>A linter.</strong> Code that checks outputs against the tokens and rules: raw colour values, off-scale spacing, unknown fonts, missing alt text. What can be checked by code should be, so reviewers spend their attention on what can't.</li>
+    </ul>
+    <p>Then make it reachable: a skill (Module 10) that loads the right parts for design work, or a context system (Module 11) with tools like <code>get_token</code> and <code>get_component</code>.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Lint and fix</b><span>Pick a snippet</span></div><div class="pb" data-plate="lint"></div>
+    <figcaption class="pn">A tiny linter running in your browser. It snaps raw colours to the nearest token (by RGB distance), spacing to the nearest step on the scale, and flags fonts outside the system.</figcaption></div></figure>
+  <div class="col">
+    <div class="keyidea">Tell the model, then check the model. Instructions reduce mistakes; a linter catches the ones that remain. Neither is enough alone.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Teaching a model your voice" data-short="Part 3 · Your voice">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Teaching a model to write like you</h2>
+    <p>"Write in my style" means nothing to a model until you can say what your style is. The useful first step is to measure it.</p>
+    <p class="orig">Original series: lessons 87 and 88, I Trained My AI to Write Like Me; Training Your AI to Sound Like You</p></div></div></header>
+  <div class="col">
+    <p>Default model prose has a recognisable accent: balanced sentences of similar length, tidy lists of three, signposting ("Let's dive in"), hedges, and a vocabulary that leans towards words like "crucial", "robust" and "seamless". Your writing has its own habits: how long your sentences run and how much they vary, whether you use contractions, how often you ask the reader questions, which words you reach for and which you never use.</p>
+    <p>Those habits are measurable. <strong>Stylometry</strong>, the statistical study of writing style, has been used for over a century to attribute authorship. A few of its simplest measures are enough to see the gap between a generic draft and a real voice.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Measure a voice</b><span>Compare</span></div><div class="pb" data-plate="voice"></div>
+    <figcaption class="pn">Both texts are written for this course: one in a generic assistant register, one in a distinctive personal voice. Every number is computed live from the text shown.</figcaption></div></figure>
+  <div class="col">
+    <h3>From measurement to prompt</h3>
+    <ol>
+      <li><strong>Collect samples</strong>: 10 to 30 pieces you're happy with, in the formats you want help with (emails differ from essays).</li>
+      <li><strong>Write a style guide from them.</strong> Ask a model to analyse the samples and describe the voice: sentence rhythm, vocabulary, structure, what you never do. Then edit its description, because it will flatter and generalise.</li>
+      <li><strong>Prompt with guide plus examples.</strong> Two or three real samples in the prompt teach more than paragraphs of description (Module 6's few-shot lesson).</li>
+      <li><strong>Retrieve the right examples.</strong> With a larger archive, pick the samples most similar to the current task, as in RAG (Module 7).</li>
+      <li><strong>Collect your edits.</strong> Every change you make to a draft is a labelled example of what the model got wrong. Feed the patterns back into the guide.</li>
+    </ol>
+    <p>Check the result the way the plate does: compare the measures of a generated draft with your samples. And read it aloud: you'll hear the wrong notes faster than any metric finds them.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Training a model to sound like you" data-short="Part 4 · Training">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Training your own model to sound like you</h2>
+    <p>Prompting borrows your voice for one request. Fine-tuning builds it into the model's weights.</p>
+    <p class="orig">Original series: lesson 89, Training Your Own Model to Sound Like You</p></div></div></header>
+  <div class="col">
+    <p>When prompts with examples still sound slightly off, or when you need the voice cheaply at scale, fine-tuning is the next rung (Module 6's ladder). Style is exactly what fine-tuning is good at: not new facts, but consistent habits of expression.</p>
+    <h3>How it works in practice</h3>
+    <ul>
+      <li><strong>Data</strong>: pairs of instruction and response, where the response is your writing. A common trick is to have a model write the instruction ("Write a short post about migrating to a new database") for each piece you wrote. A few hundred good examples go a long way for style.</li>
+      <li><strong>Method</strong>: parameter-efficient fine-tuning such as LoRA (Edward Hu and colleagues, 2021) trains small adapter matrices instead of the whole model, so an open model of a few billion parameters can be tuned on a single rented GPU in hours. Several model providers also offer hosted fine-tuning.</li>
+      <li><strong>Evaluation</strong>: hold back some of your samples, generate responses to their instructions, and compare: by the measures from Part 3, by a blind test (can a friend tell which is yours?), and by reading.</li>
+    </ul>
+    <table>
+      <thead><tr><th>Approach</th><th>Data needed</th><th>Effort</th><th>Good for</th></tr></thead>
+      <tbody>
+        <tr><td>Style guide + examples in the prompt</td><td>5–30 samples</td><td>An afternoon</td><td>Most people, most of the time</td></tr>
+        <tr><td>Retrieve similar samples per task</td><td>An archive of your writing</td><td>A small RAG setup</td><td>Many formats and topics</td></tr>
+        <tr><td>Fine-tune a hosted or open model</td><td>Hundreds of examples</td><td>Days, plus evaluation</td><td>High volume, or a voice prompts can't reach</td></tr>
+      </tbody>
+    </table>
+    <h3>Cautions</h3>
+    <ul>
+      <li>A model trained on your writing is a model that can <strong>impersonate you</strong>. Keep it private, and be careful what you let it send unreviewed.</li>
+      <li>It learns your <strong>tics</strong> as faithfully as your strengths. Curate the training set.</li>
+      <li>It freezes your voice at the time of training. People change; retrain or fall back to prompting when it starts to sound like an old version of you.</li>
+      <li>Don't train on other people's writing to imitate them without permission.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Token names.</strong> Your tokens are <code>purple1</code> to <code>purple9</code>. Agents keep using the wrong shade for buttons. What would help?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Add semantic tokens that say what each colour is for (<code>color.action.primary</code>, <code>color.text.muted</code>) and reference the raw shades from them. Then lint for raw shades used directly in components.</p></details></div>
+    <div class="ex"><p><strong>2. Rule or linter?</strong> "Cards have 24 px padding" and "the tone of error messages is calm and specific". Which can a linter enforce?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The padding rule, by checking values against the spacing scale. Tone needs a model-based check or a person, guided by examples of good and bad error messages.</p></details></div>
+    <div class="ex"><p><strong>3. Measure.</strong> A generated draft averages 24 words per sentence with little variation; your samples average 13 with lots of variation. What do you change in the prompt?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Add real samples with that rhythm, and state it plainly: mostly short sentences, mixed with occasional long ones, and fragments allowed. Then measure the next draft.</p></details></div>
+    <div class="ex"><p><strong>4. Fine-tune?</strong> You have 12 blog posts and want a model to draft newsletters in your voice. Fine-tune now?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Not yet. Twelve samples is enough for a style guide plus examples in the prompt. Collect your edits to drafts; if you later have hundreds of examples and high volume, fine-tuning becomes worth testing.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="85">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/design_systems_for_ai_factories.htm" target="_blank" rel="noopener">Why AI Factories Need a Design System</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/building_your_own_design_system.htm" target="_blank" rel="noopener">Building Your Own AI-First Design System</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/trained_my_ai_to_write_like_me.htm" target="_blank" rel="noopener">I Trained My AI to Write Like Me</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/training_your_ai_to_sound_like_you.htm" target="_blank" rel="noopener">Training Your AI to Sound Like You</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/training_your_own_model_to_sound_like_you.htm" target="_blank" rel="noopener">Training Your Own Model to Sound Like You</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>W3C Design Tokens Community Group, the Design Tokens Format Module.</li>
+      <li>Brad Frost, <em>Atomic Design</em> (2016).</li>
+      <li>Nathan Curtis's essays on design systems and tokens (EightShapes).</li>
+      <li>Efstathios Stamatatos, <em>A Survey of Modern Authorship Attribution Methods</em> (2009).</li>
+      <li>Edward Hu and colleagues, <em>LoRA: Low-Rank Adaptation of Large Language Models</em> (2021).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 12 done.</h2><p>That completes Part 2. Mark it finished, then go on to Module 13 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

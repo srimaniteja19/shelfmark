@@ -1,0 +1,283 @@
+<div class="cover-art" data-plate="cover" aria-label="Points of two classes with a curved boundary being learned between them"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Before LLMs, and underneath them, is machine learning: pick a model with adjustable numbers, measure how wrong it is on examples, and nudge the numbers to be less wrong. This module walks through the classic methods, the ways they fail, and how to measure them, ending with the neural network, the method that scaled into everything else.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">Why this matters if you build with LLMs</h3>
+      <p>You may never train a regression model by hand. But the ideas here come back constantly: a held-out test set is the same idea as an eval set; precision and recall are how you score retrieval; overfitting is why a prompt tuned on five examples breaks on the sixth; and gradient descent is literally how every LLM was trained.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Describe the supervised learning loop: data, features, model, loss, optimiser, evaluation.</li>
+        <li>Explain linear and logistic regression, and what gradient descent does.</li>
+        <li>Spot overfitting and underfitting, and name the fixes.</li>
+        <li>Read a confusion matrix; compute precision, recall and F1; read an ROC curve.</li>
+        <li>Explain decision trees, random forests and gradient boosting, and when they beat neural networks.</li>
+        <li>Explain clustering and dimensionality reduction.</li>
+        <li>Describe reinforcement learning and the explore-exploit trade-off.</li>
+        <li>Explain what a neural network is and how backpropagation trains it.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">Every plate trains a real model in your browser on small synthetic data, so you can change the settings and watch the result change.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>How machine learning works</td><td>Minimise a loss on examples; judge on unseen ones</td></tr>
+        <tr><td>2</td><td>Linear regression</td><td>Fit a line by walking downhill on the error</td></tr>
+        <tr><td>3</td><td>Logistic regression</td><td>Turn a score into a probability for yes/no questions</td></tr>
+        <tr><td>4</td><td>Overfitting and underfitting</td><td>Too simple misses the pattern; too flexible learns the noise</td></tr>
+        <tr><td>5</td><td>Measuring a classifier</td><td>Accuracy hides the mistakes that matter</td></tr>
+        <tr><td>6</td><td>Trees, forests and boosting</td><td>Many simple questions, combined</td></tr>
+        <tr><td>7</td><td>Clustering and dimensionality reduction</td><td>Finding structure without labels</td></tr>
+        <tr><td>8</td><td>Reinforcement learning</td><td>Learning from rewards by trial and error</td></tr>
+        <tr><td>9</td><td>Neural networks</td><td>Layers of simple units that can learn any shape</td></tr>
+        <tr><td>10</td><td>How neural networks learn</td><td>Backpropagation and gradient descent at scale</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="How machine learning works" data-short="Part 1 · How ML works">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>How machine learning works</h2>
+    <p>Machine learning finds the settings of a model that make its predictions on known examples as good as possible, and then checks whether it still does well on examples it has never seen.</p>
+    <p class="orig">Original series: lesson 13, How Does Machine Learning Work?</p></div></div></header>
+  <div class="col">
+    <p>Take a concrete job: predict the price of a used car. You have 10,000 past sales. Each sale has <strong>features</strong> (age, mileage, brand, engine size) and a <strong>label</strong>, the price it sold for. Learning from labelled examples like this is <strong>supervised learning</strong>.</p>
+    <h3>The five ingredients</h3>
+    <ol>
+      <li><strong>Data</strong>: examples, split into a training set, a validation set and a test set.</li>
+      <li><strong>A model</strong>: a formula with adjustable numbers, called parameters or weights. For example, price = <i>a</i> × age + <i>b</i> × mileage + <i>c</i>.</li>
+      <li><strong>A loss</strong>: one number saying how wrong the model is on the training data, such as the average squared error.</li>
+      <li><strong>An optimiser</strong>: a procedure that changes the parameters to lower the loss. Almost always some form of gradient descent.</li>
+      <li><strong>Evaluation</strong>: measure the trained model on data it never trained on.</li>
+    </ol>
+    <h3>Why hold data back</h3>
+    <p>A model can score perfectly on its training data by memorising it, which tells you nothing about the next car. The <strong>validation set</strong> is used while building: to choose between models and settings. The <strong>test set</strong> is touched once at the end, to report how good the final model really is. If you keep tuning against the test set, it quietly becomes training data and the number stops meaning anything.</p>
+    <div class="keyidea">The goal of machine learning is never to fit the training data. It is to <b>generalise</b>: to do well on data the model hasn't seen. Every technique in this module is ultimately about that.</div>
+    <table>
+      <thead><tr><th>Kind of learning</th><th>Data</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>Supervised</td><td>Inputs with correct answers</td><td>Price prediction, spam detection</td></tr>
+        <tr><td>Unsupervised</td><td>Inputs only</td><td>Grouping customers, compressing data</td></tr>
+        <tr><td>Reinforcement</td><td>Actions and rewards</td><td>Game playing, robot control</td></tr>
+        <tr><td>Self-supervised</td><td>Labels made from the data itself</td><td>Next-token prediction in LLM pretraining</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Linear regression" data-short="Part 2 · Linear regression">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Linear regression</h2>
+    <p>The simplest useful model: predict a number as a weighted sum of the inputs, a straight line in the one-input case. Training finds the line with the smallest squared error.</p>
+    <p class="orig">Original series: lesson 14, Linear and Logistic Regression</p></div></div></header>
+  <div class="col">
+    <p>With one feature the model is <i>y</i> = <i>w</i><i>x</i> + <i>b</i>: a slope and an intercept. The loss is the <strong>mean squared error</strong>: for each example, take the gap between prediction and truth, square it so that misses in either direction count and big misses count extra, and average.</p>
+    <div class="formula">MSE = (1/<i>n</i>) Σ (<i>w</i><i>x</i><sub><i>i</i></sub> + <i>b</i> − <i>y</i><sub><i>i</i></sub>)<sup>2</sup></div>
+    <h3>Gradient descent</h3>
+    <p>Imagine the loss as a landscape over every possible (<i>w</i>, <i>b</i>). You are standing somewhere and want the lowest point. The <strong>gradient</strong> tells you which direction is uphill and how steep it is. Take a small step the other way, recompute, repeat. The step size is the <strong>learning rate</strong>: too small and training crawls, too large and you overshoot the valley and bounce around or blow up.</p>
+    <p>Linear regression actually has an exact formula for the best line, but gradient descent is worth seeing here because it is the same procedure, step for step, that trains networks with billions of parameters where no formula exists.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Fit a line by gradient descent</b><span>Train, change the learning rate</span></div><div class="pb" data-plate="linreg"></div>
+    <figcaption class="pn">Forty synthetic points around a straight line with noise. Each step moves the slope and intercept a little way downhill on the mean squared error.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Logistic regression" data-short="Part 3 · Logistic regression">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Logistic regression</h2>
+    <p>For yes/no questions, compute the same weighted sum, then squash it into a probability between 0 and 1. Despite the name, it is a classifier.</p>
+    <p class="orig">Original series: lesson 14, Linear and Logistic Regression</p></div></div></header>
+  <div class="col">
+    <p>Will this customer cancel? Is this email spam? A straight line can output −3 or 7, which makes no sense as a probability. Logistic regression feeds the weighted sum <i>z</i> through the <strong>sigmoid</strong> function, which maps any number to between 0 and 1: large positive <i>z</i> gives nearly 1, large negative gives nearly 0, and 0 gives exactly 0.5.</p>
+    <div class="formula">P(yes) = 1 / (1 + <i>e</i><sup>−<i>z</i></sup>), where <i>z</i> = <i>w</i><sub>1</sub><i>x</i><sub>1</sub> + <i>w</i><sub>2</sub><i>x</i><sub>2</sub> + <i>b</i></div>
+    <p>The points where P = 0.5 form the <strong>decision boundary</strong>, a straight line (or flat plane) through feature space. The loss is <strong>log loss</strong> (cross-entropy): confident right answers cost almost nothing; confident wrong answers cost a lot. It's the same loss, applied to tens of thousands of possible next tokens instead of two classes, that trains LLMs.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Learn a decision boundary</b><span>Train, then move the threshold</span></div><div class="pb" data-plate="logreg"></div>
+    <figcaption class="pn">Two classes of synthetic points. The shading is the model's probability of the light class; the line is where it crosses the threshold you choose.</figcaption></div></figure>
+  <div class="col">
+    <p>Notice the limit: the boundary is always straight. If the classes are arranged in a ring, no straight line separates them. You can add hand-made features (such as <i>x</i><sup>2</sup>) or use a more flexible model, which brings the next problem.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Overfitting and underfitting" data-short="Part 4 · Overfitting">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Overfitting and underfitting</h2>
+    <p>A model that is too simple misses real patterns. A model that is too flexible learns the noise in its training data and fails on new data. Good models sit between.</p>
+    <p class="orig">Original series: lesson 15, Overfitting, Underfitting, and Generalization</p></div></div></header>
+  <div class="col">
+    <p><strong>Underfitting</strong>: a straight line through data that curves. Training error and validation error are both high. The model lacks the capacity to express the pattern.</p>
+    <p><strong>Overfitting</strong>: a wiggly curve that passes through every training point, including the noise. Training error is tiny; validation error is large. The model has memorised rather than learned.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Too simple, too flexible</b><span>Change the curve's degree</span></div><div class="pb" data-plate="overfit"></div>
+    <figcaption class="pn">Fifteen noisy training points from a smooth curve, fitted with polynomials of rising degree. Validation error is measured on 60 fresh points from the same curve.</figcaption></div></figure>
+  <div class="col">
+    <h3>The fixes</h3>
+    <table>
+      <thead><tr><th>Problem</th><th>Fixes</th></tr></thead>
+      <tbody>
+        <tr><td>Underfitting</td><td>A more flexible model; better features; train longer</td></tr>
+        <tr><td>Overfitting</td><td>More data; a simpler model; <strong>regularisation</strong> (penalise large weights); dropout; stop training when validation error starts rising (<strong>early stopping</strong>)</td></tr>
+      </tbody>
+    </table>
+    <p>The classic picture is a U-shaped validation curve: error falls as the model gets more flexible, then rises. Very large neural networks complicate this. Past a certain size, validation error can fall again, a phenomenon called <strong>double descent</strong>, which is part of why huge, heavily over-parameterised LLMs still generalise. The practical rule survives: always judge on held-out data.</p>
+    <div class="keyidea">The same trap exists in prompt engineering. A prompt polished against the five examples you keep testing is "overfit" to them. Keep a separate set of examples you only check occasionally.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Measuring a classifier" data-short="Part 5 · Metrics">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Measuring a classifier</h2>
+    <p>Accuracy can look great while the model misses everything that matters. A confusion matrix shows the four kinds of outcome; precision, recall and the ROC curve summarise them.</p>
+    <p class="orig">Original series: lesson 16, Measuring a Classifier: Confusion Matrix, F1, and ROC</p></div></div></header>
+  <div class="col">
+    <p>A fraud detector sees 1,000 payments, of which 10 are fraud. A model that says "not fraud" every time is 99% accurate and completely useless. We need to look at the kinds of mistakes separately:</p>
+    <table>
+      <thead><tr><th></th><th>Actually fraud</th><th>Actually fine</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Flagged</strong></td><td>True positive (TP)</td><td>False positive (FP): a false alarm</td></tr>
+        <tr><td><strong>Not flagged</strong></td><td>False negative (FN): a miss</td><td>True negative (TN)</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Precision</strong> = TP / (TP + FP): of everything flagged, how much was really fraud? Low precision means many false alarms.</li>
+      <li><strong>Recall</strong> = TP / (TP + FN): of all the fraud, how much did we catch? Low recall means many misses.</li>
+      <li><strong>F1</strong> = the harmonic mean of the two, a single score that is only high when both are.</li>
+    </ul>
+    <p>Most classifiers output a score, and you choose a <strong>threshold</strong>. Lower it and you catch more fraud (recall up) but raise more false alarms (precision down). The <strong>ROC curve</strong> plots the true positive rate against the false positive rate for every threshold; the area under it (AUC) summarises how well the scores separate the classes, from 0.5 (random) to 1 (perfect).</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Choose a threshold</b><span>Slide it and watch the trade-off</span></div><div class="pb" data-plate="metrics"></div>
+    <figcaption class="pn">Scores from a simulated fraud model on 1,000 payments, 50 of them fraud. Every metric updates from the same four counts.</figcaption></div></figure>
+  <div class="col">
+    <p>Which side to favour is a business decision, not a statistical one. Missing cancer is worse than a false alarm, so screening favours recall. Blocking a legitimate payment annoys a real customer, so many fraud systems favour precision and send borderline cases to a person. Module 8 uses exactly these two words for retrieval.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Trees, forests and boosting" data-short="Part 6 · Trees">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Trees, forests and boosting</h2>
+    <p>A decision tree asks a chain of yes/no questions about the features. One tree overfits easily; many trees, combined cleverly, are among the strongest models for tabular data.</p>
+    <p class="orig">Original series: lesson 17, Decision Trees, Random Forests, and Gradient Boosting</p></div></div></header>
+  <div class="col">
+    <p>A tree for loan approval might ask: income above $50k? If yes, debt ratio below 0.4? Each question splits the data; the tree picks, at every step, the split that makes the groups purest. Trees are easy to read, need no feature scaling, and handle mixed numeric and categorical data. But a deep tree carves the data into tiny regions that fit every training point: classic overfitting.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Grow a decision tree</b><span>Change the depth</span></div><div class="pb" data-plate="tree"></div>
+    <figcaption class="pn">A real tree grown on synthetic two-class data: at each node it picks the single split that most reduces impurity (Gini). Accuracy is checked on fresh points from the same distribution.</figcaption></div></figure>
+  <div class="col">
+    <h3>Many trees</h3>
+    <ul>
+      <li><strong>Random forest</strong>: grow hundreds of deep trees, each on a random sample of the rows and considering random subsets of features, then average their votes. Each tree overfits differently, so the errors partly cancel.</li>
+      <li><strong>Gradient boosting</strong>: grow small trees one after another, each trained to fix the errors the ensemble still makes. Libraries such as XGBoost, LightGBM and CatBoost implement this and win a large share of competitions on spreadsheet-like data.</li>
+    </ul>
+    <p>On tabular data (rows of customers, transactions, sensor readings) boosted trees often beat neural networks while being faster and easier to explain. Reach for them first when your data fits in a table.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Clustering and dimensionality reduction" data-short="Part 7 · Unsupervised">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Clustering and dimensionality reduction</h2>
+    <p>Without labels, you can still find structure: groups of similar items (clustering) and a few directions that capture most of the variation (dimensionality reduction).</p>
+    <p class="orig">Original series: lesson 18, Clustering and Dimensionality Reduction</p></div></div></header>
+  <div class="col">
+    <h3>k-means</h3>
+    <p>Choose <i>k</i>, the number of clusters. Place <i>k</i> centres at random. Then repeat two steps until nothing changes: assign every point to its nearest centre; move each centre to the average of its points. It is simple, fast and works well on round, similar-sized groups. You have to pick <i>k</i>, and results depend on the starting centres, so it's usually run several times.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Run k-means</b><span>Step through it</span></div><div class="pb" data-plate="kmeans"></div>
+    <figcaption class="pn">150 synthetic points drawn from four blobs. The algorithm doesn't know there are four; try other values of k.</figcaption></div></figure>
+  <div class="col">
+    <h3>Dimensionality reduction</h3>
+    <p>Real data often has hundreds of features, many correlated. <strong>PCA</strong> (principal component analysis) finds the directions along which the data varies most and keeps only the top few, compressing the data while losing as little variation as possible. <strong>t-SNE</strong> and <strong>UMAP</strong> are non-linear methods mainly used to draw high-dimensional data, such as embeddings, in 2D. They keep nearby points nearby but distort distances between far-apart groups, so don't read too much into the gaps.</p>
+    <p>These ideas return in Module 7: an embedding is a few hundred numbers per item, and clustering or plotting embeddings is a standard way to explore a document collection.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Reinforcement learning" data-short="Part 8 · Reinforcement learning">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Reinforcement learning</h2>
+    <p>An agent takes actions in an environment and receives rewards. With no labelled answers, it learns by trial and error which actions lead to the most reward over time.</p>
+    <p class="orig">Original series: lesson 19, What Is Reinforcement Learning?</p></div></div></header>
+  <div class="col">
+    <p>The pieces: a <strong>state</strong> (where things stand), <strong>actions</strong>, a <strong>reward</strong> after each action, and a <strong>policy</strong>, the agent's rule for choosing actions. The goal is to maximise total reward, not just the next one: a chess move that loses a pawn can be right if it wins the game.</p>
+    <p>Two problems make RL hard. <strong>Credit assignment</strong>: when a reward finally arrives, which of the many earlier actions deserve credit? <strong>Exploration versus exploitation</strong>: keep doing what has worked, or try something new that might work better? A common simple rule, epsilon-greedy, takes a random action a small fraction of the time and the best-known action otherwise.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · Q-learning in a grid</b><span>Train episodes, change exploration</span></div><div class="pb" data-plate="rl"></div>
+    <figcaption class="pn">An agent learns to reach the goal while avoiding the pit. Q-learning keeps a running estimate of each action's long-term value in each square; the arrows show the current best action.</figcaption></div></figure>
+  <div class="col">
+    <p>RL produced AlphaGo and game-playing agents, and it is central to modern LLMs: preference tuning and reasoning training (Module 1, Parts 10 and 11) are reinforcement learning, where the "actions" are tokens and the reward comes from a preference model or a checker. Its classic failure also shows up there: <strong>reward hacking</strong>, where the agent finds a way to score highly that its designers didn't intend (Module 17).</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Neural networks" data-short="Part 9 · Neural networks">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Neural networks</h2>
+    <p>A neural network stacks layers of simple units. Each unit computes a weighted sum of its inputs and passes it through a simple non-linear function. Stacked, they can represent almost any shape.</p>
+    <p class="orig">Original series: lesson 20, What Is a Neural Network?</p></div></div></header>
+  <div class="col">
+    <p>One unit (a "neuron") is logistic regression without the final squash: weighted sum plus bias, then an <strong>activation function</strong>. The most common today is <strong>ReLU</strong>, which outputs the input if it's positive and zero otherwise. Without the activation, stacking layers would be pointless: a chain of weighted sums is still just one weighted sum, a straight line. The non-linearity is what lets each layer bend the space a little.</p>
+    <ul>
+      <li>The <strong>input layer</strong> holds the features (pixels, token embeddings, measurements).</li>
+      <li><strong>Hidden layers</strong> transform them step by step. Early layers in an image network detect edges; later ones detect shapes, then objects. Nobody programs these features; they emerge from training.</li>
+      <li>The <strong>output layer</strong> produces the prediction: a number, class probabilities, or a probability for every possible next token.</li>
+    </ul>
+    <p>A network wide enough can approximate any reasonable function (the universal approximation theorem), but depth is far more efficient in practice: many layers of modest width learn hierarchies of features that one huge layer would need vastly more units to express. That is the "deep" in deep learning.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="How neural networks learn" data-short="Part 10 · Backpropagation">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>How neural networks learn</h2>
+    <p>Training is gradient descent on every weight at once. Backpropagation computes all those gradients efficiently by running the chain rule backwards through the layers.</p>
+    <p class="orig">Original series: lesson 21, How Neural Networks Learn</p></div></div></header>
+  <div class="col">
+    <p>One training step:</p>
+    <ol>
+      <li><strong>Forward pass</strong>: run a batch of examples through the network to get predictions.</li>
+      <li><strong>Loss</strong>: compare predictions with the labels.</li>
+      <li><strong>Backward pass</strong>: work backwards from the loss, layer by layer, computing how much each weight contributed to the error. This is <strong>backpropagation</strong>, an application of the chain rule from calculus.</li>
+      <li><strong>Update</strong>: nudge every weight a little against its gradient.</li>
+    </ol>
+    <p>Rather than using all the data for each step, networks train on small random <strong>mini-batches</strong> (stochastic gradient descent). One pass over the whole training set is an <strong>epoch</strong>. Modern optimisers such as Adam adapt the step size for each weight automatically.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 8 · Train a small network</b><span>Pick a dataset, train, add neurons</span></div><div class="pb" data-plate="nn"></div>
+    <figcaption class="pn">A real two-layer network (2 inputs, a hidden layer of tanh units, 1 sigmoid output) trained by backpropagation in your browser. The shading is its predicted probability at every point.</figcaption></div></figure>
+  <div class="col">
+    <p>Try the ring dataset with 1 hidden neuron, then 3, then 8. One neuron can only draw a straight-ish boundary, like logistic regression; a few can bend around the ring. An LLM is this same recipe (layers, non-linearities, backpropagation, mini-batch gradient descent), with a particular architecture, the transformer (Module 3), and hundreds of billions of weights.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Which split?</strong> You tried 40 prompt variants and picked the best by its score on your 200 test examples. Why is that score now too optimistic, and what should you have done?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Choosing among 40 variants using the test set fits your choice to that set's quirks, so the winner's score includes some luck. Choose with a validation set, then report once on a test set you didn't use for choosing.</p></details></div>
+    <div class="ex"><p><strong>2. Learning rate.</strong> Your training loss shoots up and turns into NaN after a few steps. What's the most likely cause?</p>
+      <details class="sol"><summary>Show the solution</summary><p>The learning rate is too high: each step overshoots the valley by more than the last, so the weights blow up. Lower it (often by 10×).</p></details></div>
+    <div class="ex"><p><strong>3. Precision and recall.</strong> A model flags 80 payments; 60 of them are fraud. There were 100 frauds in total. Compute precision, recall and F1.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Precision = 60/80 = 0.75. Recall = 60/100 = 0.60. F1 = 2 × 0.75 × 0.60 / (0.75 + 0.60) ≈ 0.667.</p></details></div>
+    <div class="ex"><p><strong>4. Diagnose.</strong> Training accuracy 99%, validation accuracy 71%. Under- or overfitting? Name two fixes.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Overfitting: it does far better on data it has seen. Fixes: more training data, regularisation or dropout, a smaller model, early stopping, data augmentation.</p></details></div>
+    <div class="ex"><p><strong>5. Pick a model.</strong> 50,000 rows of customer data with 30 columns; predict who will cancel. What would you try first, and why?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Gradient-boosted trees (XGBoost, LightGBM or CatBoost), with logistic regression as a baseline. Boosted trees are strong on tabular data, fast to train, handle mixed feature types and give feature importances you can explain.</p></details></div>
+    <div class="ex"><p><strong>6. Why non-linear?</strong> Why does a network of ten layers with no activation functions learn no more than a single layer?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Each layer is a linear transformation, and a chain of linear transformations is itself one linear transformation. Without non-linear activations the network can only draw straight boundaries, however deep it is.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="13">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/how_machine_learning_works.htm" target="_blank" rel="noopener">How Does Machine Learning Work?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/linear_and_logistic_regression.htm" target="_blank" rel="noopener">Linear and Logistic Regression</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/overfitting_and_underfitting.htm" target="_blank" rel="noopener">Overfitting, Underfitting, and Generalization</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/classification_metrics.htm" target="_blank" rel="noopener">Measuring a Classifier: Confusion Matrix, F1, and ROC</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/decision_trees_and_random_forests.htm" target="_blank" rel="noopener">Decision Trees, Random Forests, and Gradient Boosting</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/clustering_and_dimensionality_reduction.htm" target="_blank" rel="noopener">Clustering and Dimensionality Reduction</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/reinforcement_learning.htm" target="_blank" rel="noopener">What Is Reinforcement Learning?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_a_neural_network.htm" target="_blank" rel="noopener">What Is a Neural Network?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/how_neural_networks_learn.htm" target="_blank" rel="noopener">How Neural Networks Learn</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Gareth James and colleagues, <em>An Introduction to Statistical Learning</em> (free online): regression, trees, clustering and model assessment.</li>
+      <li>Richard Sutton and Andrew Barto, <em>Reinforcement Learning: An Introduction</em> (2nd edition, free online).</li>
+      <li>David Rumelhart, Geoffrey Hinton and Ronald Williams, <em>Learning Representations by Back-propagating Errors</em> (1986).</li>
+      <li>Tianqi Chen and Carlos Guestrin, <em>XGBoost: A Scalable Tree Boosting System</em> (2016).</li>
+      <li>Michael Nielsen, <em>Neural Networks and Deep Learning</em> (free online book).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 2 done.</h2><p>Mark it finished, then go on to Module 3 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

@@ -1,0 +1,268 @@
+<div class="cover-art" data-plate="cover" aria-label="A failure spreading through a network of components until a bulkhead stops it"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">The last module of the course is about judgement: the habits of mind that separate people who make systems safer from people who make them faster to break. None of it is specific to AI, and all of it matters more now that agents can change code, configuration and data far faster than people can review. It covers when to write rules and when to trust reasoning, respecting what you don't understand yet, learning an unfamiliar system, capturing what only people know, replacing old systems safely, the debts that accumulate silently, why complex systems fail, failures nobody notices, the humans in the loop as an attack surface, and keeping every mistake small.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Decide when behaviour should be encoded as rules and when left to a model's judgement.</li>
+        <li>Investigate before removing what looks useless, and read unfamiliar code efficiently.</li>
+        <li>Turn tribal knowledge into documentation people and agents can use.</li>
+        <li>Plan an incremental migration with the strangler fig pattern.</li>
+        <li>Recognise technical, context and evaluation debt.</li>
+        <li>Design for failure: tight coupling, silent failures, human weak points and blast radius.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Rules versus reasoning</td><td>Rules for the known, judgement for the novel</td></tr>
+        <tr><td>2</td><td>Chesterton's fence</td><td>Find out why it's there before you remove it</td></tr>
+        <tr><td>3</td><td>Reading code you didn't write</td><td>Build a map, then follow one path end to end</td></tr>
+        <tr><td>4</td><td>Tribal knowledge</td><td>What only people know, written down</td></tr>
+        <tr><td>5</td><td>Strangler fig migrations</td><td>Replace a system one piece at a time</td></tr>
+        <tr><td>6</td><td>Three kinds of debt</td><td>Technical, context and evaluation</td></tr>
+        <tr><td>7</td><td>Normal accidents</td><td>Complex, tightly coupled systems will fail</td></tr>
+        <tr><td>8</td><td>Silent failures</td><td>The worst failures don't raise errors</td></tr>
+        <tr><td>9</td><td>Red-teaming human behaviour</td><td>People are part of the attack surface</td></tr>
+        <tr><td>10</td><td>Blast radius</td><td>Make every failure as small as possible</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Rules versus reasoning" data-short="Part 1 · Rules vs reasoning">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Rules versus reasoning</h2>
+    <p>Some decisions should be made the same way every time. Others need judgement about a situation nobody anticipated. Good systems use each where it fits.</p>
+    <p class="orig">Original series: lesson 134, Rules vs. Reasoning</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Prefer explicit rules (code) when</th><th>Prefer a model's reasoning when</th></tr></thead>
+      <tbody>
+        <tr><td>The cases are known and can be enumerated</td><td>New kinds of cases keep appearing</td></tr>
+        <tr><td>Mistakes are expensive or irreversible</td><td>Mistakes are cheap and caught downstream</td></tr>
+        <tr><td>You must explain or audit every decision</td><td>Quality matters more than identical treatment</td></tr>
+        <tr><td>The input is structured</td><td>The input is language, images or messy data</td></tr>
+        <tr><td>Speed and cost per decision must be minimal</td><td>Volume is modest, or value per decision is high</td></tr>
+      </tbody>
+    </table>
+    <p>Most real systems combine the two. A model reads the messy input and proposes; rules check limits, permissions and invariants (Module 16); a person decides the cases neither covers (Module 13). The common failure in each direction: writing rules for situations too varied to enumerate (they grow into a brittle tangle of exceptions, like Module 15's ticket router), or asking a model to "use judgement" about something that should be a hard limit (refund caps, who may see which documents).</p>
+    <p>A useful test: if two careful people would always agree on the answer, write a rule. If they would argue, and the argument is about the specifics of the case, that's where reasoning earns its place.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Chesterton's fence" data-short="Part 2 · Chesterton's fence">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Chesterton's fence</h2>
+    <p>Before you remove something that seems pointless, find out why someone put it there.</p>
+    <p class="orig">Original series: lesson 135, Chesterton's Fence</p></div></div></header>
+  <div class="col">
+    <p>In his 1929 book <em>The Thing</em>, G. K. Chesterton imagined a fence across a road. A reformer says: I don't see the use of this; let's clear it away. The wiser reformer replies: if you don't see the use of it, I certainly won't let you clear it away. Go and find out why it's there, and then we can talk.</p>
+    <p>Codebases and processes are full of fences: a strange <code>sleep(2)</code> before a retry, a check that "can never fail", a sign-off step nobody remembers adding, a column that seems unused. Many really are obsolete. Some are the only thing preventing an incident that happened three years ago.</p>
+    <p>Agents are especially prone to removing fences. Asked to "clean up" or "simplify", a model sees code without history and removes what looks redundant, confidently and plausibly (Module 11's "cleanup" mutant that dropped validation). Before removing:</p>
+    <ul>
+      <li><strong>Read the history</strong>: <code>git blame</code> and the commit message, the linked issue or incident.</li>
+      <li><strong>Search for the reason</strong>: comments, docs, tests that exercise it, chat archives.</li>
+      <li><strong>Ask someone</strong> who was there, if anyone is.</li>
+      <li><strong>Measure it</strong>: does the "impossible" branch ever run in production logs?</li>
+      <li><strong>Remove reversibly</strong>: behind a flag, with monitoring, so a mistake is cheap.</li>
+    </ul>
+    <p>And when you put up a fence, leave the reason next to it: a comment with a link to the incident is the cheapest documentation there is.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Reading code you didn't write" data-short="Part 3 · Unfamiliar code">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Reading a codebase you didn't write</h2>
+    <p>Most programming is reading. Agents make it faster, if you use them to build understanding rather than to skip it.</p>
+    <p class="orig">Original series: lesson 136, Reading a Codebase You Didn't Write</p></div></div></header>
+  <div class="col">
+    <ol>
+      <li><strong>Start from the outside.</strong> README, how to build and run it, the deployment setup, the main entry points. What does the system do, for whom, and what does it talk to?</li>
+      <li><strong>Draw the map.</strong> The top-level folders, the main modules and how they depend on each other, the data stores. An agent can produce a first draft quickly; check it against the code.</li>
+      <li><strong>Follow one request end to end.</strong> Pick a real user action and trace it through every layer, ideally with a debugger or logs. One path you understand completely teaches the conventions used everywhere else.</li>
+      <li><strong>Read the tests</strong>: they show intended behaviour and edge cases.</li>
+      <li><strong>Read the history</strong> of the busiest files: what changes often, and why, tells you where the complexity and the bugs live.</li>
+      <li><strong>Make a small change</strong> and see what breaks. Running code teaches faster than reading it.</li>
+    </ol>
+    <p>With an agent, ask questions you can verify ("where is the session expiry set?", "list every caller of this function"), and ask it to cite files and lines. Be wary of fluent summaries of code it hasn't actually read: the same hallucination risk as Module 1, in a new setting. Write down what you learn as you go; that becomes the context the next person, or agent, needs (Part 4).</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Tribal knowledge" data-short="Part 4 · Tribal knowledge">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Untangling tribal knowledge</h2>
+    <p>Every team knows things that aren't written anywhere. When those people leave, or when an agent joins, that knowledge is simply missing.</p>
+    <p class="orig">Original series: lesson 137, Untangling Tribal Knowledge</p></div></div></header>
+  <div class="col">
+    <p>Tribal knowledge is the "why" behind a system: why a service is deployed on Tuesdays only, which customer has a special arrangement, which alert can be ignored at night and which means wake everyone up, what was tried before and why it failed. Peter Naur argued in 1985 that programming is building a theory of the problem in people's heads, and that the code alone doesn't carry the theory. Agents make the gap visible: they have only what's written down, so they repeat every mistake the team learned not to make.</p>
+    <h3>Getting it out of heads</h3>
+    <ul>
+      <li><strong>Interview</strong> the people who answer the most questions. Ask about exceptions, history and "things you'd warn a new person about", not how the system works in general.</li>
+      <li><strong>Mine the conversations</strong>: support threads, incident reviews, code review comments and chat archives hold years of explanations. A model can summarise them into a first draft; people correct it.</li>
+      <li><strong>Write decision records</strong>: short notes of what was decided, the options considered, and why. They are the history Chesterton's fence needs.</li>
+      <li><strong>Put it where it's used</strong>: comments next to the code, runbooks next to the alert, project instruction files that agents read (Module 9), a context system (Module 11).</li>
+      <li><strong>Keep it current</strong>: an outdated note misleads with authority. Review it when the system changes.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Strangler fig migrations" data-short="Part 5 · Strangler fig">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Strangler fig migrations</h2>
+    <p>Big-bang rewrites fail so often that the safe alternative has a name: replace the old system gradually, one piece at a time, while it keeps running.</p>
+    <p class="orig">Original series: lesson 138, Strangler Fig Migrations</p></div></div></header>
+  <div class="col">
+    <p>Martin Fowler named the pattern in 2004 after strangler figs, which grow around a host tree until they can stand on their own. In software:</p>
+    <ol>
+      <li><strong>Put a façade in front</strong> of the old system: a proxy or router through which all traffic passes.</li>
+      <li><strong>Build one capability</strong> in the new system.</li>
+      <li><strong>Shadow it</strong>: send copies of real requests to the new system, compare its outputs with the old one's, and fix differences, without users seeing the new results.</li>
+      <li><strong>Shift traffic gradually</strong>: 1%, 10%, 50%, 100% of that capability, watching errors and business metrics, with instant rollback at the façade.</li>
+      <li><strong>Repeat</strong> for the next capability, until the old system does nothing and can be switched off.</li>
+    </ol>
+    <p>The same approach fits AI migrations: replacing a rules engine with a model, moving to a new model or provider, or rebuilding a RAG index (Module 8's alias swap is a tiny strangler fig). Shadow mode is especially valuable with models, because their failures are hard to predict: run the new model alongside the old system, compare decisions on real traffic, and study every disagreement before it affects a user.</p>
+    <p>Agents make migrations cheaper to execute, which tempts teams back to big-bang rewrites. The pattern's value was never the typing; it is that every step is small, observable and reversible.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Three kinds of debt" data-short="Part 6 · Debt">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Technical, context and evaluation debt</h2>
+    <p>Debt is a shortcut taken now and paid for later, with interest. AI systems add two new kinds to the familiar one.</p>
+    <p class="orig">Original series: lesson 139, Technical, Context, and Evaluation Debt</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Debt</th><th>What it is</th><th>How the interest shows up</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Technical</strong></td><td>Shortcuts in code and design: duplication, missing tests, tangled dependencies. In ML systems, also glue code, pipeline jungles and hidden feedback loops (D. Sculley and colleagues, 2015).</td><td>Every change takes longer and breaks more. Agents amplify it: they copy whatever patterns they find, good or bad.</td></tr>
+        <tr><td><strong>Context</strong></td><td>Knowledge the system depends on that isn't written down or is out of date: conventions, decisions, domain rules (Part 4).</td><td>Agents and new people make the same mistakes repeatedly; review becomes the only place knowledge lives, and reviewers become the bottleneck (Module 11).</td></tr>
+        <tr><td><strong>Evaluation</strong></td><td>AI behaviour shipped without evals, golden sets that no longer match real traffic, judges never checked against people (Module 15).</td><td>Nobody can tell whether a prompt or model change helped or hurt, so changes stop, or ship blind.</td></tr>
+      </tbody>
+    </table>
+    <p>The danger of the two new kinds is that they're invisible. Technical debt at least shows up as messy code. Context and evaluation debt look like nothing at all until an agent confidently does the wrong thing, or a model upgrade quietly makes answers worse. Budget time to pay all three down, and treat "we can't measure whether this works" as a bug.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Normal accidents" data-short="Part 7 · Normal accidents">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Normal accidents</h2>
+    <p>In systems that are complex enough and tightly coupled enough, serious accidents aren't flukes. They are a normal, expected property of the design.</p>
+    <p class="orig">Original series: lesson 140, Normal Accidents</p></div></div></header>
+  <div class="col">
+    <p>The sociologist Charles Perrow made this argument in <em>Normal Accidents</em> (1984), after the Three Mile Island nuclear accident. He described systems on two axes:</p>
+    <ul>
+      <li><strong>Interactive complexity</strong>: components interact in unexpected, non-linear ways that operators can't fully foresee or even see.</li>
+      <li><strong>Tight coupling</strong>: one part's failure propagates to others quickly, with little slack, buffering or time to intervene.</li>
+    </ul>
+    <p>When both are high, small, individually harmless failures combine in ways nobody anticipated, faster than anyone can respond. Adding more safety mechanisms can even make things worse, by adding complexity. Modern software, with its chains of services, shared dependencies, automatic retries and agents acting on other agents' output, increasingly fits the description.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Coupling and cascades</b><span>Simulated · 2,000 incidents</span></div><div class="pb" data-plate="cascade"></div>
+    <figcaption class="pn">Sixty components, each depending on a few others. One fails at random; each dependent then fails with a probability set by coupling. The histogram shows how many components each incident took down.</figcaption></div></figure>
+  <div class="col">
+    <p>Notice the shape: as coupling rises, most incidents stay small, but rare huge ones appear. That's the signature of normal accidents. You can't eliminate the small failures, so the design goal is to keep them from combining: loosen coupling (queues and buffers, Module 13; timeouts and circuit breakers, Module 16), reduce hidden interactions, and give people time and visibility to intervene.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Silent failures" data-short="Part 8 · Silent failures">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Silent failures</h2>
+    <p>A crash gets fixed in an hour. A system that keeps running and quietly gives worse answers can go unnoticed for months.</p>
+    <p class="orig">Original series: lesson 141, Silent Failures</p></div></div></header>
+  <div class="col">
+    <p>AI systems are especially prone to failing silently, because "wrong" usually looks exactly like "right": a well-formed, confident answer. Examples: a retrieval index that stopped updating (Module 8); an embedding model changed on one side only, so similarities are meaningless; a provider updating a model behind the same name; a prompt change that made answers slightly less accurate; a guardrail that started blocking a legitimate category; an agent that "completes" tasks by doing nothing. Every request still returns 200 OK.</p>
+    <h3>Making silence loud</h3>
+    <ul>
+      <li><strong>Monitor outcomes, not just uptime</strong>: online eval scores, groundedness, task completion, user corrections (Module 15).</li>
+      <li><strong>Watch distributions</strong>: answer length, refusal rate, tools used, retrieval scores, cost per request. Sudden shifts flag changes nobody announced.</li>
+      <li><strong>Use canaries</strong>: known questions with known answers, run every hour, alerting on any change.</li>
+      <li><strong>Assert invariants</strong>: an index's newest document should be less than a day old; the nightly job should process about as many items as yesterday.</li>
+      <li><strong>Detect slow drifts</strong> with methods built for them, not only fixed thresholds.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · A slow decline</b><span>Drag the sliders</span></div><div class="pb" data-plate="silent"></div>
+    <figcaption class="pn">Daily answer quality from an online eval, noisy around 90%. On day 30 something breaks quietly and quality starts sliding. A fixed threshold alerts when one day falls below it; CUSUM accumulates small, persistent shortfalls.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Red-teaming human behaviour" data-short="Part 9 · Human red-teaming">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Red-teaming human behaviour</h2>
+    <p>Security reviews look at the software. Attackers look at the people who operate it, because they are often the easier way in.</p>
+    <p class="orig">Original series: lesson 142, Red-Teaming Human Behavior</p></div></div></header>
+  <div class="col">
+    <p>Many serious breaches began with a person, not a vulnerability: a convincing phone call to a help desk, a login approved to make the notifications stop (attackers bombard people with multi-factor prompts until one is accepted, as in Uber's 2022 breach), a credential pasted into the wrong place. AI raises the stakes on both sides: attackers can now produce convincing messages, voices and even video at scale, and the human-in-the-loop controls from earlier modules are only as strong as the people clicking "approve".</p>
+    <h3>Questions to red-team</h3>
+    <ul>
+      <li><strong>Approval fatigue</strong>: if your agent asks for approval forty times a day, how carefully is the fortieth read? (Module 10)</li>
+      <li><strong>Authority and urgency</strong>: could a message that appears to come from a manager, a customer in distress or "IT" get someone to bypass a control?</li>
+      <li><strong>Automation trust</strong>: do reviewers rubber-stamp AI output because it's usually right? Seed known errors and measure how often they're caught.</li>
+      <li><strong>Voice and video</strong>: is any process authorised by recognising someone's voice or face on a call? Cloned voices make that unsafe; use call-backs on known numbers and shared secrets.</li>
+      <li><strong>Workarounds</strong>: where do people bypass controls because the controls are inconvenient? That's where the design is wrong.</li>
+    </ul>
+    <p>The fix is rarely "train people harder". It's designing so that a single person's mistake can't cause a disaster: two-person rules for critical actions, phishing-resistant authentication, approvals that show exactly what will happen, and fewer, more meaningful prompts.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="Blast radius" data-short="Part 10 · Blast radius">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>Blast radius</h2>
+    <p>Every system will fail somewhere. The question that matters is how much breaks when it does.</p>
+    <p class="orig">Original series: lesson 143, Blast Radius</p></div></div></header>
+  <div class="col">
+    <p>The <strong>blast radius</strong> of a failure is everything it affects: users, data, services, money. Good design accepts that failures will happen (Part 7) and works to keep each one small.</p>
+    <ul>
+      <li><strong>Cells and shards</strong>: split users into independent copies of the system, so a bad deploy or a poison request hurts one cell, not everyone.</li>
+      <li><strong>Bulkheads</strong>: separate resource pools (connections, queues, quotas, Module 13's gateway buckets) so one overloaded feature can't starve the rest.</li>
+      <li><strong>Gradual rollouts</strong>: canaries and feature flags, so a change reaches 1% of users before 100% (Part 5).</li>
+      <li><strong>Least privilege and scoped credentials</strong> for people and agents, so a compromised account or a fooled agent can touch little (Module 16).</li>
+      <li><strong>Reversibility</strong>: backups that are tested, soft deletes, version control, and rollbacks that take seconds.</li>
+      <li><strong>Limits</strong> on what any single action can do: maximum refund, maximum rows deleted, maximum emails sent, enforced in code.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Contain the failure</b><span>Pick a failure and defences</span></div><div class="pb" data-plate="blast"></div>
+    <figcaption class="pn">A small product: users split across cells, a few shared services, and an AI agent. Choose what fails and which defences exist; the highlighted parts are affected.</figcaption></div></figure>
+  <div class="col">
+    <div class="keyidea">Ask of every change, every agent and every permission: if this goes wrong in the worst plausible way, what breaks, for whom, and how fast can we undo it?</div>
+    <p>That question ties the whole course together. Models will hallucinate, retrieval will miss, agents will be fooled, providers will go down, and people will click the wrong button. Building with AI well is mostly building systems in which those things happen safely: measured, contained, visible and reversible.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Rule or reasoning?</strong> (a) Refunds over 500 dollars need manager approval. (b) Deciding whether a customer's complaint describes a safety issue.</p>
+      <details class="sol"><summary>Show the solution</summary><p>(a) A rule in code: known, auditable, expensive if wrong. (b) Reasoning, from a model with examples, with a conservative bias and human review of flagged cases, since the language is varied and novel cases keep appearing.</p></details></div>
+    <div class="ex"><p><strong>2. Fence.</strong> An agent proposes deleting a 200 ms delay before a payment-status check, calling it "unnecessary latency". What do you do?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Check the history (blame, linked incident), search for related failures, and ask the payments team. It may exist because the provider's status lags; if you remove it, do so behind a flag with monitoring of failed status checks.</p></details></div>
+    <div class="ex"><p><strong>3. Migration.</strong> You're replacing a rules-based fraud check with a model. Outline a strangler-fig plan.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Route all checks through one service; run the model in shadow mode on all traffic and compare decisions; investigate disagreements; let the model decide for a small share of low-value transactions with the rules as a backstop; expand gradually while watching fraud losses and false declines; retire rules only when the model has covered their cases.</p></details></div>
+    <div class="ex"><p><strong>4. Silent failure.</strong> Name three signals that would reveal a RAG index that stopped updating a month ago.</p>
+      <details class="sol"><summary>Show the solution</summary><p>The newest document's timestamp (an invariant); canary questions about recent changes; a drop in groundedness or a rise in "the documents don't say" answers; user complaints about outdated information.</p></details></div>
+    <div class="ex"><p><strong>5. Blast radius.</strong> An operations agent can run any SQL against the production database. List three changes that shrink its blast radius.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Replace raw SQL with narrow tools; read-only credentials by default and scoped write access per task; row limits and approval for writes; run against a replica or a single tenant's data; point-in-time backups tested regularly.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="134">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/rules_vs_reasoning.htm" target="_blank" rel="noopener">Rules vs. Reasoning</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/chestertons_fence.htm" target="_blank" rel="noopener">Chesterton's Fence</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/reading_unfamiliar_code.htm" target="_blank" rel="noopener">Reading a Codebase You Didn't Write</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/tribal_knowledge.htm" target="_blank" rel="noopener">Untangling Tribal Knowledge</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/strangler_fig_migrations.htm" target="_blank" rel="noopener">Strangler Fig Migrations</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/three_kinds_of_debt.htm" target="_blank" rel="noopener">Technical, Context, and Evaluation Debt</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/normal_accidents.htm" target="_blank" rel="noopener">Normal Accidents</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/silent_failures.htm" target="_blank" rel="noopener">Silent Failures</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/red_teaming_humans.htm" target="_blank" rel="noopener">Red-Teaming Human Behavior</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/blast_radius.htm" target="_blank" rel="noopener">Blast Radius</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>G. K. Chesterton, <em>The Thing</em> (1929), chapter "The Drift from Domesticity".</li>
+      <li>Peter Naur, <em>Programming as Theory Building</em> (1985).</li>
+      <li>Martin Fowler, <em>StranglerFigApplication</em> (2004).</li>
+      <li>D. Sculley and colleagues, <em>Hidden Technical Debt in Machine Learning Systems</em> (2015).</li>
+      <li>Charles Perrow, <em>Normal Accidents: Living with High-Risk Technologies</em> (1984); Richard Cook, <em>How Complex Systems Fail</em> (1998).</li>
+      <li>E. S. Page, <em>Continuous Inspection Schemes</em> (1954), the origin of CUSUM.</li>
+      <li>AWS, <em>Reducing the Scope of Impact with Cell-Based Architecture</em> (whitepaper).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Course complete.</h2><p>That's all 18 modules of AI Fundamentals. Mark this one finished, and revisit any module from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

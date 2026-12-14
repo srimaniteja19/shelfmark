@@ -1,0 +1,383 @@
+<div class="cover-art" data-plate="cover" aria-label="A search query whose ten blue links collapse into one written answer"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Lecture overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Search didn't die when the ten blue links turned into a written answer. It grew up: from counting words, to measuring meaning, to retrieving passages and having a language model explain them. This lecture walks through each layer and lets you run every one of them.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">The opening puzzle</h3>
+      <p>A few years ago, typing <code>fever home remedy</code> into a search box gave you ten blue links. You opened two or three, skimmed them, and pieced together an answer yourself. Type the same words today and a paragraph appears, with follow-up questions underneath. Your query didn't change and neither did your intent. Everything underneath did.</p>
+      <p>Three ideas explain the change, and each one fixes a weakness of the one before:</p>
+      <ol>
+        <li><strong>Counting</strong>: score pages by how often your words appear and how rare those words are (TF-IDF, then BM25).</li>
+        <li><strong>Meaning</strong>: turn words and passages into vectors so that similar meanings sit close together (embeddings and semantic search).</li>
+        <li><strong>Answering</strong>: retrieve the closest passages and have a language model write an answer from them (retrieval-augmented generation, RAG).</li>
+      </ol>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Compute TF-IDF by hand and explain why the word "the" scores zero.</li>
+        <li>Explain what BM25 and PageRank add on top of plain word counting.</li>
+        <li>Describe what an embedding is, how it is learned, and what cosine similarity measures.</li>
+        <li>Build a semantic search in your head: chunk, embed, index, query, rank.</li>
+        <li>Explain why vector databases use approximate nearest-neighbour search such as HNSW.</li>
+        <li>Name the RAG pipeline, explain each step, and list the ways it goes wrong.</li>
+        <li>Combine keyword and vector search with reciprocal rank fusion, and say when you need it.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">Every number in this lecture comes from code that was actually run. The examples use a ten-page "tiny internet" written for this lecture and real GloVe word vectors trained on Wikipedia and news text. Seven plates let you run the same searches in the page.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Search as counting</td><td>TF × IDF ranks pages by rare words they repeat</td></tr>
+        <tr><td>2</td><td>Better counting</td><td>BM25, the inverted index and PageRank</td></tr>
+        <tr><td>3</td><td>The vocabulary gap</td><td>Same meaning, different words, no match</td></tr>
+        <tr><td>4</td><td>Embeddings</td><td>Words and passages as points on a map of meaning</td></tr>
+        <tr><td>5</td><td>Measuring closeness</td><td>Cosine similarity, dot product, distance</td></tr>
+        <tr><td>6</td><td>Semantic and hybrid search</td><td>Rank by meaning, then fuse with keywords</td></tr>
+        <tr><td>7</td><td>Vector search at scale</td><td>Approximate nearest neighbours and HNSW</td></tr>
+        <tr><td>8</td><td>Retrieval-augmented generation</td><td>Retrieve, then let a language model write</td></tr>
+        <tr><td>9</td><td>Where AI search goes wrong</td><td>Missed retrieval, stale data, hallucination</td></tr>
+        <tr><td>10</td><td>Search grew up</td><td>What changed for the person searching</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Search as counting: TF-IDF" data-short="Part 1 · TF-IDF">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Search as counting: TF-IDF</h2>
+    <p>Classic search engines were extremely fast counters. A page scores highly when it repeats your words often and those words are rare everywhere else. Multiply the two counts and you have TF-IDF.</p></div></div></header>
+  <div class="col">
+    <h3>Two counters</h3>
+    <ul>
+      <li><strong>Term frequency (TF)</strong>: how often the word appears in this page. A page that says "fever" four times is probably more about fevers than one that says it once.</li>
+      <li><strong>Inverse document frequency (IDF)</strong>: how rare the word is across all pages. A word that appears on every page, like "the", tells you nothing about which page you want.</li>
+    </ul>
+    <div class="formula">tf-idf(<i>t</i>, <i>d</i>) = tf(<i>t</i>, <i>d</i>) × log<sub>10</sub>(<i>N</i> / df(<i>t</i>))</div>
+    <p>Here <i>N</i> is the number of pages and df(<i>t</i>) is how many of them contain the term. A query's score for a page is the sum of the scores of its words. Karen Spärck Jones introduced the IDF idea in 1972, and some form of it has been in search engines ever since.</p>
+    <h3>A worked example on a tiny internet</h3>
+    <p>Imagine the whole internet is ten pages. This lecture's ten pages are about a fever, the flu, pizza, pasta, lasagna, biryani, travelling in Italy, Italian football, meal prep and learning Italian. They are short and written for this lecture, but every count below was computed from them.</p>
+    <table>
+      <thead><tr><th>Word</th><th class="num">TF on its best page</th><th class="num">Pages containing it (df)</th><th>IDF = log<sub>10</sub>(10 / df)</th><th class="num">Best score</th></tr></thead>
+      <tbody>
+        <tr><td><code>fever</code></td><td class="num">4 (fever page)</td><td class="num">2</td><td>log<sub>10</sub>(5) = 0.70</td><td class="num"><strong>2.80</strong></td></tr>
+        <tr><td><code>the</code></td><td class="num">6 (football page)</td><td class="num">10</td><td>log<sub>10</sub>(1) = 0</td><td class="num">0</td></tr>
+      </tbody>
+    </table>
+    <p>"Fever" appears four times on the fever page and once on the flu page, so only two pages contain it and its IDF is 0.70. The fever page scores 4 × 0.70 = 2.80 and the flu page 1 × 0.70 = 0.70. "The" appears on all ten pages, so its IDF is log of 1, which is exactly zero. However many times a page says "the", the product is zero. Rare words carry the signal; common words carry none.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Rank the tiny internet</b><span>Type a query, switch the scoring</span></div><div class="pb" data-plate="tfidf"></div>
+    <figcaption class="pn">Every bar is computed live from the ten pages. Hover or tap a result to see which words earned its score. BM25 is explained in Part 2.</figcaption></div></figure>
+  <div class="col">
+    <h3>The librarian who can only count</h3>
+    <p>Think of TF-IDF as a librarian who has never read a book but can count words at incredible speed. Ask for "fever" and they bring every book with that word in it, the ones that say it most first. They have no idea what a fever is, or what you were trying to find out. For decades, that was good enough to build the web.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Better counting: BM25, indexes and PageRank" data-short="Part 2 · BM25 and PageRank">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Better counting: BM25, indexes and PageRank</h2>
+    <p>Real search engines refined the counting, made it fast with an inverted index, and added signals that have nothing to do with your words, like how many other pages link to this one.</p></div></div></header>
+  <div class="col">
+    <h3>BM25: counting with diminishing returns</h3>
+    <p>Plain TF-IDF has two flaws. A page that repeats "fever" 40 times isn't ten times more relevant than one that says it 4 times, and long pages win simply by containing more words. <strong>BM25</strong> (Okapi BM25, from Stephen Robertson and colleagues in the 1990s) fixes both:</p>
+    <ul>
+      <li><strong>Saturation</strong>: each extra repetition adds less than the last, controlled by a parameter k<sub>1</sub> (usually about 1.2).</li>
+      <li><strong>Length normalisation</strong>: a match in a short page counts for more than the same match in a long one, controlled by <i>b</i> (usually 0.75).</li>
+    </ul>
+    <div class="formula">score = Σ<sub><i>t</i></sub> IDF(<i>t</i>) · <i>f</i> (k<sub>1</sub> + 1) / ( <i>f</i> + k<sub>1</sub> (1 − <i>b</i> + <i>b</i> · |<i>d</i>| / avgdl) )</div>
+    <p>Here <i>f</i> is the term's count in the page, |<i>d</i>| is the page's length and avgdl the average length. BM25 is still the default ranking in Elasticsearch, OpenSearch and Lucene, and it remains a hard baseline to beat. On the query <code>fever home remedy</code>, BM25 ranks the fever page first (4.13) and the flu page second (3.10). Try it in Plate 1.</p>
+    <h3>The inverted index: why counting is fast</h3>
+    <p>Scanning billions of pages for every query would take forever. Instead, search engines build an <strong>inverted index</strong> ahead of time: for every word, a sorted list of the pages that contain it and how often.</p>
+<pre data-lang="text">
+fever    -> [fever: 4, flu: 1]
+italy    -> [travel: 3, football: 3]
+meals    -> [travel: 1, mealprep: 1]
+the      -> [all ten pages]
+</pre>
+    <p>A query only touches the lists for its own words, then merges them. That's why keyword search over billions of pages can answer in milliseconds. Your Elasticsearch cluster at work is, at heart, a distributed inverted index with BM25 on top.</p>
+    <h3>PageRank: links as votes</h3>
+    <p>Larry Page and Sergey Brin's PageRank (1998) added a signal that ignores your query entirely. A link from page A to page B counts as a vote for B, and votes from pages that are themselves well linked count for more. Picture a random surfer clicking links forever: PageRank is the share of time they spend on each page. Combining "matches your words" with "the web trusts this page" is much of what made early Google better than its rivals.</p>
+    <p>Modern engines blend hundreds of signals on top of this: freshness, location, click behaviour, spam detection. But the core was still counting and linking. It could not read.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="The vocabulary gap" data-short="Part 3 · The vocabulary gap">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>The vocabulary gap</h2>
+    <p>Counting only works when you use the same words as the page you need. People describe what they want in their own words, and the right page often uses different ones.</p></div></div></header>
+  <div class="col">
+    <p>Say you're hosting a dinner party and want to serve Italian food. You don't yet know you want lasagna; you just type <code>meals for Italy</code>. A keyword engine looks for pages containing "meals" and "Italy". On our tiny internet, here is what it returns:</p>
+    <table>
+      <thead><tr><th class="num">Rank</th><th>TF-IDF result for <code>meals for italy</code></th><th class="num">Score</th><th>Why it matched</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>Two weeks travelling in Italy</td><td class="num">3.02</td><td>"Italy" 3 times, "meals" once, "for" once</td></tr>
+        <tr><td class="num">2</td><td>Italy's road to the World Cup</td><td class="num">2.10</td><td>"Italy" 3 times</td></tr>
+        <tr><td class="num">3</td><td>Weekly meal prep for busy people</td><td class="num">1.14</td><td>"meals" once</td></tr>
+        <tr><td class="num">4</td><td>Lasagna for a dinner party</td><td class="num">0.44</td><td>"for" only</td></tr>
+        <tr><td class="num">5</td><td>Classic margherita pizza</td><td class="num">0.22</td><td>"for" only</td></tr>
+      </tbody>
+    </table>
+    <p>A football page beats every recipe. The pizza, pasta and lasagna pages are exactly what you wanted, but they never say "meals" or "Italy". The <em>meaning</em> of your query is clear to any person; only the <em>words</em> differ. Even more stark: search <code>feeling hot and shivery</code> and the fever page scores zero, because it shares none of those words. TF-IDF's top hit is the carbonara recipe, which mentions "hot pasta".</p>
+    <p>That gap between words and meaning is what researchers spent decades trying to close, with synonym lists, stemming (treating "meal" and "meals" as the same word) and query expansion. These helped at the edges. The real fix was to stop comparing words at all, and compare meanings.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Embeddings: words as points on a map" data-short="Part 4 · Embeddings">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Embeddings: words as points on a map</h2>
+    <p>An embedding turns a word, sentence or passage into a list of numbers, a vector, so that things with similar meanings land close together. It's a map of meaning, learned from text.</p></div></div></header>
+  <div class="col">
+    <h3>The idea</h3>
+    <p>Instead of storing "pizza" as five letters, store it as a location: a list of, say, 100 numbers. Each number is a coordinate on some axis of meaning. Nobody labels the axes; they come out of training. What matters is the geometry. "Pizza" and "pasta" end up near each other, "spaghetti" nearby, and "fever" in a completely different neighbourhood.</p>
+    <p>A vector is just that list of numbers. The process of turning text into vectors is called embedding, and the vectors themselves are called embeddings.</p>
+    <h3>How the map is learned</h3>
+    <p>The guiding idea comes from linguist J. R. Firth in 1957: "you shall know a word by the company it keeps." Words that appear in similar contexts tend to mean similar things. Train a model to predict a word from its neighbours, or its neighbours from the word, over billions of sentences, and the vectors it learns place similar words together.</p>
+    <table>
+      <thead><tr><th>Year</th><th>Milestone</th><th>What changed</th></tr></thead>
+      <tbody>
+        <tr><td>2013</td><td>word2vec (Google)</td><td>Fast training of word vectors from huge text corpora; the famous king − man + woman ≈ queen arithmetic</td></tr>
+        <tr><td>2014</td><td>GloVe (Stanford)</td><td>Word vectors from global co-occurrence counts; the vectors used in this lecture</td></tr>
+        <tr><td>2017</td><td>The Transformer</td><td>Attention lets a model read a whole sentence at once, so a word's vector can depend on its context</td></tr>
+        <tr><td>2018</td><td>BERT</td><td>Contextual embeddings: "bank" gets different vectors in "river bank" and "bank loan"</td></tr>
+        <tr><td>2019 onward</td><td>Sentence embedding models</td><td>Models trained on pairs of questions and answering passages, so a query and the passage that answers it land close together</td></tr>
+      </tbody>
+    </table>
+    <p>The transcript dates the shift to around 2017 and 2018. That's when contextual models arrived and embeddings became good enough to transform search, but word vectors themselves were already in wide use from 2013.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · A map of meaning in 3D</b><span>Drag to turn it, type a word to find its neighbours</span></div><div class="pb" data-plate="map"></div>
+    <figcaption class="pn">Forty-four words placed by their real 100-dimensional GloVe vectors, squashed to 3D with principal component analysis. Three dimensions keep only about 40% of the variation, so some distances are distorted; the neighbour list on the right uses the full 100 dimensions.</figcaption></div></figure>
+  <div class="col">
+    <p>Look at what the map gets right and wrong. The Italian dishes form a tight cluster. Illness words sit together far from food. Italian cities sit near "Italy", and "football" sits near the cities: news text talks about both. "Biryani" lands near the other Indian dishes, but its similarity to "pizza" is only 0.16, much lower than "pasta" (0.66). These vectors learned from Wikipedia and newswire, where biryani rarely appears, so they know less about it. An embedding only knows what its training text taught it.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Measuring closeness" data-short="Part 5 · Cosine similarity">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Measuring closeness</h2>
+    <p>Once meanings are vectors, "how similar are these?" becomes geometry. The most common measure is cosine similarity: the angle between two vectors, ignoring their length.</p></div></div></header>
+  <div class="col">
+    <div class="formula">cos(<i>a</i>, <i>b</i>) = (<i>a</i> · <i>b</i>) / (‖<i>a</i>‖ ‖<i>b</i>‖)</div>
+    <p>Multiply the vectors coordinate by coordinate and add up (the dot product), then divide by both lengths. The result runs from −1 (opposite directions) through 0 (unrelated, at right angles) to 1 (same direction). The closer to 1, the closer the meanings.</p>
+    <table>
+      <thead><tr><th>Pair of words</th><th class="num">Cosine similarity (GloVe, 100 dimensions)</th></tr></thead>
+      <tbody>
+        <tr><td>king, queen</td><td class="num">0.751</td></tr>
+        <tr><td>pasta, spaghetti</td><td class="num">0.670</td></tr>
+        <tr><td>fever, flu</td><td class="num">0.669</td></tr>
+        <tr><td>pizza, pasta</td><td class="num">0.661</td></tr>
+        <tr><td>italy, rome</td><td class="num">0.653</td></tr>
+        <tr><td>biryani, curry</td><td class="num">0.255</td></tr>
+        <tr><td>pizza, biryani</td><td class="num">0.156</td></tr>
+        <tr><td>fever, pizza</td><td class="num">0.137</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Cosine, dot product and distance</b><span>Drag the arrow tips</span></div><div class="pb" data-plate="cosine"></div>
+    <figcaption class="pn">Two vectors in two dimensions, so you can see the angle. Real embeddings have hundreds of dimensions, but the arithmetic is identical. Below, compare any two words with their real 100-dimensional vectors.</figcaption></div></figure>
+  <div class="col">
+    <h3>Three ways to measure, and when they agree</h3>
+    <table>
+      <thead><tr><th>Measure</th><th>What it compares</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td>Cosine similarity</td><td>Angle only; length ignored</td><td>Text embeddings, where direction carries the meaning</td></tr>
+        <tr><td>Dot product</td><td>Angle and length together</td><td>Models trained for it; recommendation systems where length can encode popularity</td></tr>
+        <tr><td>Euclidean distance</td><td>Straight-line distance between the points</td><td>Clustering, image features; smaller is closer</td></tr>
+      </tbody>
+    </table>
+    <p>If every vector is normalised to length 1, which most embedding APIs do, all three rank results identically: the dot product equals the cosine, and Euclidean distance becomes √(2 − 2 cos). Vector databases let you pick the metric, and the right choice is whichever the embedding model was trained with.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Semantic and hybrid search" data-short="Part 6 · Semantic search">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Semantic and hybrid search</h2>
+    <p>Embed every page once, embed the query when it arrives, and rank pages by how close they are to the query. That's semantic search: search by meaning, not by matching words.</p></div></div></header>
+  <div class="col">
+    <h3>The recipe</h3>
+    <ol>
+      <li><strong>Index time</strong>: split each document into passages, embed every passage, store the vectors.</li>
+      <li><strong>Query time</strong>: embed the query with the same model.</li>
+      <li><strong>Rank</strong>: find the passages whose vectors are closest to the query vector, by cosine similarity.</li>
+    </ol>
+    <p>The similarity score shown next to each result is just that cosine. In the plate below, each page's vector is the weighted average of its words' GloVe vectors, with rare words weighted more, the way IDF does. It's the simplest semantic search that works, and it shows both the power and the limits of the idea.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Keywords vs meaning vs both</b><span>Try the presets, then your own words</span></div><div class="pb" data-plate="versus"></div>
+    <figcaption class="pn">Three rankings of the same ten pages. Keywords use BM25, meaning uses averaged GloVe vectors, and hybrid fuses the two rankings with reciprocal rank fusion. The vectors (about 1 MB) load when this plate comes into view.</figcaption></div></figure>
+  <div class="col">
+    <h3>What the real numbers show</h3>
+    <table>
+      <thead><tr><th>Query</th><th>Keyword (BM25) top hit</th><th>Meaning (vectors) top hit</th></tr></thead>
+      <tbody>
+        <tr><td><code>feeling hot and shivery</code></td><td>Carbonara recipe (matched "hot")</td><td><strong>Fever at home</strong> (0.636)</td></tr>
+        <tr><td><code>what should i cook for an italian dinner</code></td><td>Learning Italian (matched "italian")</td><td><strong>Lasagna for a dinner party</strong> (0.776)</td></tr>
+        <tr><td><code>fever home remedy</code></td><td>Fever at home</td><td>Flu season guide (0.793), fever page second (0.734)</td></tr>
+        <tr><td><code>italian cuisine for a party</code></td><td>Learning Italian</td><td>Two weeks travelling in Italy (0.59); lasagna third</td></tr>
+      </tbody>
+    </table>
+    <p>Meaning wins clearly on the first two: there's no shared word, and the vectors still find the right page. But the last two are honest failures of this simple method. Averaging word vectors blurs a passage into a bag of topics, so a page full of Italian places looks "Italian" enough to win. And on <code>fever home remedy</code>, the exact keyword match was right all along.</p>
+    <h3>Why production systems do better</h3>
+    <ul>
+      <li><strong>Sentence embedding models</strong> read the whole passage with a Transformer and are trained on millions of (question, answering passage) pairs. They learn that "Italian cuisine for a party" is a request for recipes, which averaged word vectors cannot.</li>
+      <li><strong>Hybrid search</strong> runs keyword and vector search side by side and merges the rankings. Exact terms, names, error codes and product IDs are where keywords shine; paraphrases are where vectors shine.</li>
+      <li><strong>Re-ranking</strong>: a slower, more accurate cross-encoder model reads the query and each of the top 50 or so candidates together and re-orders them.</li>
+    </ul>
+    <h3>Reciprocal rank fusion</h3>
+    <p>BM25 scores and cosine scores live on different scales, so you can't just add them. <strong>Reciprocal rank fusion (RRF)</strong> ignores the scores and uses only the ranks:</p>
+    <div class="formula">RRF(<i>d</i>) = Σ<sub>rankings</sub> 1 / (<i>k</i> + rank(<i>d</i>)), &nbsp;with <i>k</i> = 60</div>
+    <p>A page ranked 1st by one system and 3rd by the other scores 1/61 + 1/63. Pages that both systems like float to the top. It's simple, needs no tuning, and is built into Elasticsearch, OpenSearch and most vector databases.</p>
+    <p>It isn't magic, though. Watch Plate 4 on <code>feeling hot and shivery</code>: keyword search has almost nothing to go on, and fusion can lift a page that is mediocre in both lists above the one the vectors got right. Fusion helps most when both retrievers are decent. When one is mostly noise, it's better to weight the lists or let a re-ranker decide.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Vector search at scale" data-short="Part 7 · Vector search at scale">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Vector search at scale</h2>
+    <p>Comparing a query against every vector works for ten pages. For a billion passages it's far too slow, so vector databases trade a little accuracy for a lot of speed with approximate nearest-neighbour search.</p></div></div></header>
+  <div class="col">
+    <h3>The cost of brute force</h3>
+    <p>Exact search compares the query with all <i>N</i> vectors of <i>d</i> dimensions: <i>N</i> × <i>d</i> multiplications. With 100 million passages of 768 dimensions, that's about 77 billion multiply-adds per query, before you rank anything. Do that for thousands of queries a second and you've built a very expensive heater.</p>
+    <h3>Approximate nearest neighbours (ANN)</h3>
+    <p>ANN indexes accept that they might occasionally miss the true closest vector, in return for checking only a tiny fraction of them. The main families:</p>
+    <table>
+      <thead><tr><th>Index</th><th>Idea</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td>HNSW (hierarchical navigable small world)</td><td>A layered graph where each vector links to its near neighbours; search walks greedily towards the query</td><td>Fast and accurate; uses a lot of memory for the graph</td></tr>
+        <tr><td>IVF (inverted file)</td><td>Cluster the vectors; search only the few clusters nearest the query</td><td>Less memory; accuracy depends on how many clusters you probe</td></tr>
+        <tr><td>PQ (product quantisation)</td><td>Compress each vector into a few bytes and compare compressed codes</td><td>Huge memory savings; some accuracy lost to compression</td></tr>
+      </tbody>
+    </table>
+    <p>HNSW (Malkov and Yashunin, 2016) is the default in many vector databases and in Elasticsearch's and Postgres pgvector's vector indexes. The quality of an ANN index is measured by <strong>recall@k</strong>: of the true top <i>k</i> neighbours, how many did it find? Tuning trades recall against latency.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Brute force vs a graph walk</b><span>Click anywhere to place a query</span></div><div class="pb" data-plate="ann"></div>
+    <figcaption class="pn">400 random points, each linked to its nearest neighbours plus a few long-range links. The graph walk starts at a fixed entry point and always moves to whichever neighbour is closest to the query, stopping when no neighbour is closer. This is a single-layer version of the idea HNSW builds on.</figcaption></div></figure>
+  <div class="col">
+    <p>Notice the walk checks only a few dozen points instead of all 400, and usually lands on the true nearest neighbour. Occasionally it gets stuck in a local dead end; HNSW's extra layers of long-range links make that much rarer. At a billion vectors, the difference between checking a billion points and checking a few thousand is the difference between a usable product and an impossible one.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Retrieval-augmented generation" data-short="Part 8 · RAG">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Retrieval-augmented generation</h2>
+    <p>The system behind AI search answers has a name: retrieval-augmented generation, or RAG. Find the passages most relevant to the question, then hand them to a language model and ask it to answer from them.</p></div></div></header>
+  <div class="col">
+    <p>The transcript asks you to name this system. The answer is <strong>RAG</strong>. The term comes from a 2020 paper by Patrick Lewis and colleagues at Facebook AI Research, and it now describes almost every "chat with your documents" product and AI search box.</p>
+    <h3>The pipeline</h3>
+    <ol>
+      <li><strong>Chunk</strong>: split documents into passages small enough to be specific, big enough to make sense alone.</li>
+      <li><strong>Embed and index</strong>: embed every chunk and store it in a vector index, often next to a keyword index.</li>
+      <li><strong>Embed the query</strong> with the same model.</li>
+      <li><strong>Retrieve</strong> the top few chunks by similarity, optionally fused with keyword results and re-ranked.</li>
+      <li><strong>Generate</strong>: put the question and the retrieved chunks into a prompt, and ask the language model to answer using only those sources, citing them.</li>
+    </ol>
+    <p>The librarian analogy still holds. The new librarian understands what you're asking, finds the books that match its meaning, reads the relevant pages and writes you a short note that cites them.</p>
+    <h3>Chunking matters more than it looks</h3>
+    <p>Chunks that are too large blur several topics into one vector, so they match everything weakly. Chunks that are too small lose the context that makes them meaningful. Overlap between neighbouring chunks keeps sentences that straddle a boundary from being cut in half.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Chunking a page</b><span>Change the size and the overlap</span></div><div class="pb" data-plate="chunk"></div>
+    <figcaption class="pn">The fever page split into chunks of a fixed number of words. Each chunk is scored against the query with the same averaged vectors as Plate 4; the best match is outlined.</figcaption></div></figure>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · RAG, step by step</b><span>Retrieve, build the prompt, generate</span></div><div class="pb" data-plate="rag"></div>
+    <figcaption class="pn">Steps 1 to 3 run in your browser over the ten pages, split into two-sentence chunks. Step 4 asks Claude to answer from the retrieved chunks only, with citations; it runs only when you press the button, and asks for your permission the first time. It's general information, not medical advice.</figcaption></div></figure>
+  <div class="col">
+    <h3>Why RAG instead of just asking the model?</h3>
+    <ul>
+      <li><strong>Freshness</strong>: the model's knowledge stops at its training date. Retrieval brings in today's documents.</li>
+      <li><strong>Private data</strong>: your company's wiki was never in the training data. RAG lets the model use it without retraining.</li>
+      <li><strong>Grounding</strong>: answers can cite their sources, so a reader can check them.</li>
+      <li><strong>Cost</strong>: updating an index is far cheaper than fine-tuning a model every time a document changes.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Where AI search goes wrong" data-short="Part 9 · Failure modes">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Where AI search goes wrong</h2>
+    <p>Every AI search box carries a warning that it can make mistakes. Most mistakes come from a specific stage of the pipeline, and knowing which one helps you decide when to trust the answer.</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Stage</th><th>Failure</th><th>What it looks like</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>Chunking</td><td>The answer was split across two chunks</td><td>Half an answer, or a confident partial one</td><td>Overlap, structure-aware chunking</td></tr>
+        <tr><td>Retrieval</td><td>The right passage wasn't retrieved</td><td>A plausible answer drawn from the wrong source</td><td>Hybrid search, re-ranking, better embedding model</td></tr>
+        <tr><td>Index</td><td>The data is stale</td><td>Last year's price, an old policy</td><td>Re-index on change, show dates</td></tr>
+        <tr><td>Sources</td><td>Sources disagree or are low quality</td><td>An answer that picks one side silently</td><td>Rank by source quality, show disagreement</td></tr>
+        <tr><td>Generation</td><td>The model adds facts not in the sources</td><td>Hallucination: fluent, specific and wrong</td><td>Instruct it to answer only from sources, check citations</td></tr>
+        <tr><td>Security</td><td>A retrieved page contains instructions</td><td>Prompt injection: the answer follows the page, not you</td><td>Treat retrieved text as data, never as instructions</td></tr>
+      </tbody>
+    </table>
+    <h3>How teams measure a RAG system</h3>
+    <ul>
+      <li><strong>Retrieval quality</strong>: recall@k (did the right passage make the top <i>k</i>?) and MRR, mean reciprocal rank (how high did it rank?).</li>
+      <li><strong>Groundedness</strong>: is every claim in the answer supported by a retrieved passage?</li>
+      <li><strong>Answer quality</strong>: is it correct, complete and relevant? Usually scored by people or by a second model against a test set of questions.</li>
+    </ul>
+    <h3>When to trust the answer</h3>
+    <p>Open the citations for anything that matters. An answer with no sources, sources that don't say what the answer says, or sources older than the question deserves suspicion. And for medical, legal and financial questions, an AI answer is a starting point for a conversation with a professional, not the end of one.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="Search grew up" data-short="Part 10 · Search grew up">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>Search grew up</h2>
+    <p>Search isn't dead. It went from counting words to understanding meaning, and from handing you links to writing answers. What changed most is your side of it.</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th></th><th>Ten blue links</th><th>AI search</th></tr></thead>
+      <tbody>
+        <tr><td>Matching</td><td>Words (TF-IDF, BM25)</td><td>Meaning (embeddings), usually fused with words</td></tr>
+        <tr><td>Ranking</td><td>Word scores plus links (PageRank) and many other signals</td><td>Vector similarity, re-ranking, then generation</td></tr>
+        <tr><td>Output</td><td>A list of pages</td><td>A written answer with citations and follow-up questions</td></tr>
+        <tr><td>Your job</td><td>Open tabs, read, combine the pieces yourself</td><td>Read one answer, decide whether to check its sources</td></tr>
+        <tr><td>Main risk</td><td>Missing the page that used different words</td><td>A fluent answer that is wrong</td></tr>
+      </tbody>
+    </table>
+    <p>Under the hood, most production systems use both generations at once: an inverted index with BM25 for exact matches, a vector index for meaning, a fusion step, a re-ranker, and a language model at the end. The old librarian who counts words didn't retire. They got a colleague who reads.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Summary, exercises and reading" data-short="Summary and exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Summary</h2>
+    <p>Keyword search scores pages by rare words they repeat. Embeddings place meanings on a map so that paraphrases match. RAG retrieves the closest passages and has a language model answer from them. Production systems combine all three.</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Concept</th><th>One-line definition</th></tr></thead>
+      <tbody>
+        <tr><td>TF-IDF</td><td>Term frequency × log(N / pages containing the term); rare, repeated words score high</td></tr>
+        <tr><td>BM25</td><td>TF-IDF with saturation and length normalisation; the standard keyword ranking</td></tr>
+        <tr><td>Inverted index</td><td>For each word, the list of pages containing it; makes keyword search fast</td></tr>
+        <tr><td>PageRank</td><td>Importance from links, weighted by the importance of the linking pages</td></tr>
+        <tr><td>Embedding</td><td>A vector representing text so that similar meanings are close together</td></tr>
+        <tr><td>Cosine similarity</td><td>The angle between two vectors; 1 means same direction</td></tr>
+        <tr><td>Semantic search</td><td>Rank by similarity between query and passage embeddings</td></tr>
+        <tr><td>Hybrid search and RRF</td><td>Run keyword and vector search, merge ranks with Σ 1/(60 + rank)</td></tr>
+        <tr><td>ANN and HNSW</td><td>Approximate nearest-neighbour search; HNSW walks a layered proximity graph</td></tr>
+        <tr><td>RAG</td><td>Retrieve relevant chunks, then generate an answer grounded in them</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Exercises</h3>
+    <p>Try each one before opening its solution.</p>
+    <div class="ex"><p><strong>1. IDF by hand.</strong> On the ten-page internet, "pasta" appears on two pages and "for" on six. What is the IDF of each? What would it be for a word on just one page?</p>
+      <details class="sol"><summary>Show the solution</summary><p>"pasta": log<sub>10</sub>(10 / 2) = 0.70. "for": log<sub>10</sub>(10 / 6) = 0.22. A word on one page: log<sub>10</sub>(10) = 1.00, the maximum; a word on every page gets 0. Plate 1 shows each word's page count when you select a result.</p></details></div>
+    <div class="ex"><p><strong>2. Why BM25?</strong> Page A says "fever" 40 times in 4,000 words. Page B says it 4 times in 100 words. Which does plain TF-IDF prefer, and which does BM25 prefer?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Plain TF-IDF prefers A, since 40 beats 4. BM25 prefers B: saturation means the 40 repetitions add little beyond the first few, and length normalisation penalises A for being 40 times longer than B. B is a short page that is clearly about fevers, which is usually what you want.</p></details></div>
+    <div class="ex"><p><strong>3. Cosine.</strong> Compute the cosine similarity of <i>a</i> = (3, 4) and <i>b</i> = (4, 3). Then of <i>a</i> and <i>c</i> = (6, 8).</p>
+      <details class="sol"><summary>Show the solution</summary><p><i>a</i> · <i>b</i> = 12 + 12 = 24; ‖<i>a</i>‖ = ‖<i>b</i>‖ = 5; so cos = 24 / 25 = 0.96. For <i>c</i>: <i>a</i> · <i>c</i> = 18 + 32 = 50, ‖<i>c</i>‖ = 10, cos = 50 / 50 = 1. <i>c</i> is twice as long as <i>a</i> but points the same way, and cosine ignores length. Check both in Plate 3.</p></details></div>
+    <div class="ex"><p><strong>4. Reciprocal rank fusion.</strong> Page X is ranked 1st by BM25 and 10th by vectors. Page Y is ranked 3rd by both. Which wins with <i>k</i> = 60?</p>
+      <details class="sol"><summary>Show the solution</summary><p>X: 1/61 + 1/70 = 0.01639 + 0.01429 = 0.03068. Y: 1/63 + 1/63 = 0.03175. Y wins: consistent agreement beats one strong vote and one weak one.</p></details></div>
+    <div class="ex"><p><strong>5. Pick a search design.</strong> Your team's support tool must find tickets by error code (like <code>ERR_PAYMENT_4012</code>) and also by descriptions such as "customer charged twice". What do you build?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Hybrid search. Error codes are exact tokens that embeddings handle poorly, so BM25 on an inverted index catches them. Descriptions are paraphrase-heavy, so a vector index with a sentence-embedding model catches "charged twice" against tickets that say "duplicate payment". Merge the two with RRF, and add a re-ranker if precision matters. In Elasticsearch you can do all of this in one cluster.</p></details></div>
+    <div class="ex"><p><strong>6. Debug a RAG answer.</strong> Your internal assistant confidently quotes an old refund policy. The new policy is in the wiki. List three places in the pipeline to check.</p>
+      <details class="sol"><summary>Show the solution</summary><p>The index: was the new page re-embedded after it changed? Retrieval: is the old page still indexed and outranking the new one? Filter by date or archive old versions. Generation: did the prompt include the new page but the model prefer the old one? Show dates in the context and instruct it to prefer the newest source. Check the retrieved chunks first: if the right one isn't there, the model never had a chance.</p></details></div>
+
+    <h3>Further reading</h3>
+    <ul>
+      <li>Karen Spärck Jones, <em>A statistical interpretation of term specificity and its application in retrieval</em> (1972): where IDF comes from.</li>
+      <li>Stephen Robertson and Hugo Zaragoza, <em>The Probabilistic Relevance Framework: BM25 and Beyond</em> (2009).</li>
+      <li>Sergey Brin and Lawrence Page, <em>The Anatomy of a Large-Scale Hypertextual Web Search Engine</em> (1998).</li>
+      <li>Tomas Mikolov and colleagues, <em>Efficient Estimation of Word Representations in Vector Space</em> (2013): word2vec.</li>
+      <li>Jeffrey Pennington, Richard Socher and Christopher Manning, <em>GloVe: Global Vectors for Word Representation</em> (2014).</li>
+      <li>Yu. A. Malkov and D. A. Yashunin, <em>Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs</em> (2016).</li>
+      <li>Patrick Lewis and colleagues, <em>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</em> (2020): the paper that named RAG.</li>
+      <li>Gordon Cormack, Charles Clarke and Stefan Büttcher, <em>Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods</em> (2009).</li>
+    </ul>
+    <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">Experiments run on 13 December 2026 in Python with the glove-wiki-gigaword-100 vectors (400,000 words, 100 dimensions). The plates use the 6,721 most useful of those words, compressed to 8 bits per number; their rankings match the full-precision results to within 0.001.</p>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>That's the whole book.</h2><p>Mark it finished to shelve it with a ribbon, or go back to the library.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-engineering">Back to the AI Engineering shelf</a></div>
+  </div><div class="ft"></div></div>
+</section>

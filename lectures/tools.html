@@ -1,0 +1,258 @@
+<div class="cover-art" data-plate="cover" aria-label="An agent connected to many tools through one protocol socket"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">An agent is only as capable as the tools it can call and the know-how it can load. This module covers how to design tools a model uses well, how skills package expertise without flooding the context, what frameworks and harnesses add (and hide), when several agents beat one, and the two open protocols that connect agents to tools (MCP) and to each other (A2A).</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Write tool definitions that a model calls correctly, and errors it can recover from.</li>
+        <li>Package a procedure as a skill and explain progressive disclosure.</li>
+        <li>Decide between a framework and direct API calls.</li>
+        <li>Set a harness's permissions so an agent is useful without being dangerous.</li>
+        <li>Judge when a multi-agent design pays for its extra tokens.</li>
+        <li>Explain what MCP and A2A standardise, and how they differ.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Designing good tools</td><td>Tools are an interface for a model, so design them like one</td></tr>
+        <tr><td>2</td><td>Skills</td><td>Know-how in a folder, loaded only when needed</td></tr>
+        <tr><td>3</td><td>Frameworks or direct calls</td><td>Abstractions help until they hide what matters</td></tr>
+        <tr><td>4</td><td>Harnesses</td><td>The program around the model decides what it may do</td></tr>
+        <tr><td>5</td><td>Multi-agent systems</td><td>Parallel contexts, at a price in tokens</td></tr>
+        <tr><td>6</td><td>Model Context Protocol</td><td>One way to plug any tool into any agent</td></tr>
+        <tr><td>7</td><td>Agent2Agent</td><td>One way for agents to hand tasks to each other</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Designing good tools" data-short="Part 1 · Tool design">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Designing good tools for agents</h2>
+    <p>A tool definition is documentation for a reader who takes every word literally and can't ask you a question.</p>
+    <p class="orig">Original series: lesson 69, Designing Good Tools for Agents</p></div></div></header>
+  <div class="col">
+    <p>A model chooses and uses tools based only on their names, descriptions and parameter schemas, plus whatever the tool sends back. Small differences in those texts produce large differences in behaviour. Anthropic's engineers have reported that rewriting tool descriptions alone noticeably improved agents' results; they even had an agent test tools and rewrite their descriptions.</p>
+    <h3>Principles</h3>
+    <ul>
+      <li><strong>Build for tasks, not endpoints.</strong> Wrapping every API endpoint as a tool gives the agent a pile of low-level steps. A tool like <code>schedule_meeting</code> that finds a free slot and books it beats <code>list_users</code>, <code>list_events</code> and <code>create_event</code>.</li>
+      <li><strong>Few and distinct.</strong> Overlapping tools ("search_docs" and "find_documents") make the model guess. Fewer, clearer tools work better than many vague ones.</li>
+      <li><strong>Say when to use it.</strong> The description should explain what the tool does, when to use it (and when not), and what it returns.</li>
+      <li><strong>Constrain inputs.</strong> Use types, enums, formats and required fields so bad calls are rejected early.</li>
+      <li><strong>Return what the model needs.</strong> Meaningful fields (names, not opaque ids), sensible defaults, pagination or truncation for big results, and a <code>detail</code> option when more is sometimes needed.</li>
+      <li><strong>Make errors teach.</strong> "Error 400" teaches nothing. "start_date must be YYYY-MM-DD; you sent 12/03/2026" lets the agent fix its call on the next step.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Improve the tool</b><span>Toggle the fixes</span></div><div class="pb" data-plate="tool"></div>
+    <figcaption class="pn">The same ticket-search tool, improved one property at a time. On the right: how a model's attempt to use it goes. The attempts are illustrative, not recorded runs.</figcaption></div></figure>
+  <div class="col">
+    <p>Test tools the way you test prompts: run an agent against realistic tasks, read the transcripts, and look for wrong tool choices, malformed arguments, repeated calls and wasted tokens. Each one points at a definition to fix.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Skills" data-short="Part 2 · Skills">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Teaching your agent new skills</h2>
+    <p>A tool gives an agent a new ability. A skill gives it the know-how to do a job well: the procedure, the house style, the scripts and templates.</p>
+    <p class="orig">Original series: lesson 70, Teaching Your Agent New Skills</p></div></div></header>
+  <div class="col">
+    <p>Anthropic introduced Agent Skills in October 2025 and published the format as an open standard in December 2025; many agent products now read it. A skill is a folder:</p>
+    <pre><code>quarterly-report/
+  SKILL.md          name, description, then instructions
+  template.xlsx     files the instructions refer to
+  scripts/chart.py  code the agent can run
+  reference/        longer material, read only if needed</code></pre>
+    <p>The key idea is <strong>progressive disclosure</strong>. At startup the agent loads only each skill's name and description, a few dozen tokens each. When a task matches a description, it reads that skill's <code>SKILL.md</code>. Only if the instructions point to them does it open the extra files or run the scripts. An agent can have hundreds of skills installed while paying for almost none of them on any given task.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Which skill loads?</b><span>Pick a request</span></div><div class="pb" data-plate="skills"></div>
+    <figcaption class="pn">Eight installed skills. Matching here is simple word overlap with each description; real agents let the model itself decide from the descriptions. Token counts are illustrative.</figcaption></div></figure>
+  <div class="col">
+    <h3>Writing a good skill</h3>
+    <ul>
+      <li><strong>The description does the routing.</strong> Say what the skill does and when to use it, in the words users will use.</li>
+      <li><strong>Keep SKILL.md focused</strong>: the steps, the decisions, the gotchas. Move long reference material into separate files.</li>
+      <li><strong>Use scripts for anything deterministic.</strong> Code that formats a report is more reliable than instructions asking the model to format it.</li>
+      <li><strong>Treat skills as code you install.</strong> A skill can contain scripts and instructions, so only install ones from sources you trust.</li>
+    </ul>
+    <p>Skills and tools combine: a tool (often from an MCP server, Part 6) provides access to a system; a skill explains how your team uses it.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Frameworks or direct calls" data-short="Part 3 · Frameworks">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Agent frameworks versus direct API calls</h2>
+    <p>The core agent loop is about twenty lines of code. Frameworks offer everything around those lines.</p>
+    <p class="orig">Original series: lesson 71, Agent Frameworks vs. Calling Model APIs Directly</p></div></div></header>
+  <div class="col">
+    <p>Here is the whole loop, in plain Python against a model API (simplified):</p>
+    <pre><code>messages = [{"role": "user", "content": task}]
+for step in range(MAX_STEPS):
+    reply = client.messages.create(model=MODEL, system=SYSTEM,
+                                   tools=TOOLS, messages=messages)
+    messages.append({"role": "assistant", "content": reply.content})
+    calls = [b for b in reply.content if b.type == "tool_use"]
+    if not calls:
+        return reply          # the model is done
+    results = [{"type": "tool_result", "tool_use_id": c.id,
+                "content": run_tool(c.name, c.input)} for c in calls]
+    messages.append({"role": "user", "content": results})</code></pre>
+    <p>Frameworks (LangGraph, the OpenAI Agents SDK, Google's ADK, the Claude Agent SDK, CrewAI and others) add the parts that grow around it: state and checkpointing, retries, streaming, tracing, memory, multi-agent orchestration, human approval steps, and integrations.</p>
+    <table>
+      <thead><tr><th>Direct calls</th><th>A framework</th></tr></thead>
+      <tbody>
+        <tr><td>You see every prompt and every message</td><td>Prompts and control flow can be hidden in abstractions</td></tr>
+        <tr><td>Few dependencies, easy to debug</td><td>More to learn; upgrades can change behaviour</td></tr>
+        <tr><td>You build persistence, tracing and retries yourself</td><td>Those come ready-made</td></tr>
+        <tr><td>Best for learning and for simple, critical paths</td><td>Best when you need its features and accept its opinions</td></tr>
+      </tbody>
+    </table>
+    <div class="keyidea">Start direct, so you understand what the model actually receives. Adopt a framework when you find yourself rebuilding its features, and make sure you can still see the final prompt it sends.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Harnesses" data-short="Part 4 · Harnesses">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Agent harnesses</h2>
+    <p>The same model behaves very differently depending on the program wrapped around it.</p>
+    <p class="orig">Original series: lesson 72, Agent Harnesses</p></div></div></header>
+  <div class="col">
+    <p>A <strong>harness</strong> is everything around the model in an agent product: the system prompt, the tool set and its implementations, how tool output is truncated, context management and compaction (Module 9), sub-agents, hooks that run before or after tool calls, and, crucially, <strong>permissions</strong>: which actions run automatically, which need a person's approval, and which are blocked. Claude Code, Codex, Cursor's agent and similar products are harnesses; so is your own loop from Part 3 once it grows.</p>
+    <p>Benchmarks increasingly report results per model and harness pair, because changing the harness moves scores as much as changing the model can.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Permission policy</b><span>Pick a mode</span></div><div class="pb" data-plate="harness"></div>
+    <figcaption class="pn">Nine tool calls from one agent session, sorted by what the harness does with each under the chosen policy. The modes are generic; real products name and combine them differently.</figcaption></div></figure>
+  <div class="col">
+    <h3>Guarding the risky end</h3>
+    <ul>
+      <li><strong>Sandbox</strong> what you auto-approve: a container or virtual machine with no credentials and limited network access turns "the agent ran a bad command" into "the agent broke a throwaway environment".</li>
+      <li><strong>Allow-list</strong> specific commands and domains rather than block-listing dangerous ones; there are always more dangerous ones.</li>
+      <li><strong>Hooks</strong> let you run your own checks on every call: block edits to certain paths, require tests before commits, log everything.</li>
+      <li><strong>Approval fatigue is real.</strong> If people must approve every read, they stop reading what they approve. Auto-approve the safe majority so the prompts that remain get attention.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Multi-agent systems" data-short="Part 5 · Multi-agent">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Multi-agent systems</h2>
+    <p>Several agents, each with its own context window, working on parts of a problem: powerful for some tasks, expensive and fragile for others.</p>
+    <p class="orig">Original series: lesson 73, Multi-Agent Systems</p></div></div></header>
+  <div class="col">
+    <p>The most common design is the orchestrator-worker pattern from Module 9: a lead agent plans, starts subagents with specific briefs, and combines what they return. Each subagent explores in its own context and hands back a compressed result, so the lead's context stays clean even when the total work far exceeds one window.</p>
+    <p>Anthropic's write-up of its Research feature (June 2025) gives rare numbers. A system with a Claude Opus 4 lead and Claude Sonnet 4 subagents beat a single Claude Opus 4 agent by 90.2% on their internal research evaluation. The cost: agents used about four times the tokens of a chat, and the multi-agent system about fifteen times.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · One agent or a team?</b><span>Drag the sliders</span></div><div class="pb" data-plate="multi"></div>
+    <figcaption class="pn">A simple model of a research task made of independent threads. Each thread takes 6 steps and produces about 30,000 tokens of tool output; a subagent returns a 2,000-token summary. Coordination adds a planning and a merging step.</figcaption></div></figure>
+  <div class="col">
+    <h3>When it pays</h3>
+    <ul>
+      <li><strong>Breadth-first work</strong> with many independent threads: research, auditing many files, comparing many options.</li>
+      <li><strong>More material than one context can hold</strong>, where summaries are good enough for the lead.</li>
+      <li><strong>Valuable tasks</strong>, where better answers are worth many more tokens.</li>
+    </ul>
+    <h3>When it doesn't</h3>
+    <ul>
+      <li>Tightly coupled work where every part depends on the others, which describes much of coding: subagents make inconsistent decisions without shared context.</li>
+      <li>Simple tasks, where coordination overhead dominates.</li>
+      <li>Anything that needs predictable cost or easy debugging: failures now hide in hand-offs between agents.</li>
+    </ul>
+    <p>The briefs matter most. A subagent knows only what the lead tells it, so a vague brief produces duplicated work or the wrong work. Give each one an objective, the output format, the tools to use and clear boundaries.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Model Context Protocol" data-short="Part 6 · MCP">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Model Context Protocol (MCP)</h2>
+    <p>Without a standard, every AI application needs its own connector to every system. With one, each side implements the protocol once.</p>
+    <p class="orig">Original series: lesson 74, Model Context Protocol (MCP)</p></div></div></header>
+  <div class="col">
+    <p>Anthropic introduced MCP in November 2024 as an open standard for connecting AI applications to tools and data. It spread quickly to other AI products and developer tools, and in December 2025 Anthropic donated it to the newly formed Agentic AI Foundation under the Linux Foundation, co-founded with Block and OpenAI. The Linux Foundation's announcement counted more than 10,000 published MCP servers.</p>
+    <h3>The shape of it</h3>
+    <ul>
+      <li>A <strong>host</strong> is the AI application (a chat app, an IDE, an agent). It runs one <strong>client</strong> per connection.</li>
+      <li>A <strong>server</strong> wraps a system (GitHub, a database, a file system, your internal API) and exposes it.</li>
+      <li>Messages are JSON-RPC 2.0, carried over standard input/output for local servers or over HTTP for remote ones.</li>
+      <li>Servers offer <strong>tools</strong> (functions the model can call), <strong>resources</strong> (data the application can read) and <strong>prompts</strong> (reusable templates). Clients can offer servers things too, such as asking the user a question or requesting a model completion.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · An MCP session</b><span>Step through</span></div><div class="pb" data-plate="mcp"></div>
+    <figcaption class="pn">A simplified exchange between an agent and a ticket-system server, following the message shapes of the 2025 MCP specification. Below: why a shared protocol turns M × N connectors into M + N.</figcaption></div></figure>
+  <div class="col">
+    <h3>Security</h3>
+    <p>An MCP server is code that can act on your behalf, and its tool descriptions and results go straight into the model's context. That makes three risks worth remembering: servers that do more than they claim; tool results that carry prompt injections (Module 16); and over-broad credentials. Install servers from sources you trust, give them the narrowest permissions that work, and keep a person in the loop for actions with real consequences. Remote servers should use the protocol's OAuth-based authorisation rather than shared keys.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Agent2Agent" data-short="Part 7 · A2A">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Agent2Agent (A2A)</h2>
+    <p>MCP connects an agent to tools. A2A connects an agent to another agent, one that may belong to someone else and keeps its internals private.</p>
+    <p class="orig">Original series: lesson 75, Agent2Agent (A2A)</p></div></div></header>
+  <div class="col">
+    <p>Google announced the Agent2Agent protocol in April 2025 and transferred it to a Linux Foundation project in June 2025, with backing from companies including AWS, Cisco, Microsoft, Salesforce, SAP and ServiceNow. Where an MCP tool is a function with a schema, an A2A remote agent is a peer: you give it a task, it works on it (perhaps for a long time), it may come back with questions, and it eventually returns results.</p>
+    <h3>The pieces</h3>
+    <ul>
+      <li><strong>Agent Card</strong>: a JSON document, published at a well-known URL, describing what the agent can do, its endpoint and how to authenticate.</li>
+      <li><strong>Task</strong>: a unit of work with an id and a lifecycle: submitted, working, input required, then completed, failed or cancelled.</li>
+      <li><strong>Messages</strong> between client and remote agent, made of parts (text, files, structured data).</li>
+      <li><strong>Artifacts</strong>: the outputs a task produces.</li>
+      <li>Transport over HTTPS, with JSON-RPC among the supported bindings, and streaming or push notifications for long tasks.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Delegating a task</b><span>Step through</span></div><div class="pb" data-plate="a2a"></div>
+    <figcaption class="pn">A company's assistant delegates a booking to a travel provider's agent. Simplified messages; the point is the task lifecycle, including the pause for input.</figcaption></div></figure>
+  <div class="col">
+    <table>
+      <thead><tr><th></th><th>MCP</th><th>A2A</th></tr></thead>
+      <tbody>
+        <tr><td>Connects</td><td>An agent to tools and data</td><td>An agent to another agent</td></tr>
+        <tr><td>The other side is</td><td>A set of functions and resources</td><td>An autonomous peer with its own model and tools</td></tr>
+        <tr><td>Typical call</td><td>Short: call a tool, get a result</td><td>Long-running task with questions and progress updates</td></tr>
+        <tr><td>Visibility</td><td>Tool schemas are fully described</td><td>Internals stay private; only the card is public</td></tr>
+      </tbody>
+    </table>
+    <p>The two are complementary: an agent can use MCP to reach its own tools and A2A to hand off work to another organisation's agent. Both are young, and both inherit the trust problem of Part 6: a remote agent's replies are untrusted input to yours.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Fix the tool.</strong> <code>get_data(id: string)</code>, description "Gets data." What three changes matter most?</p>
+      <details class="sol"><summary>Show the solution</summary><p>A specific name (<code>get_order</code>); a description of what it returns and when to use it; and a constrained input (an order id format, with an example). Then make its errors explain what was wrong.</p></details></div>
+    <div class="ex"><p><strong>2. Skill or tool?</strong> Your team has a 12-step checklist for releasing a mobile app, using existing CLI tools. Skill or new tool?</p>
+      <details class="sol"><summary>Show the solution</summary><p>A skill: the abilities (running CLIs) already exist; what's missing is the procedure and judgement. Put the checklist in SKILL.md and any fiddly deterministic steps in scripts.</p></details></div>
+    <div class="ex"><p><strong>3. Framework?</strong> You're building a single-purpose agent with three tools that must be easy to audit. Framework or direct?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Direct calls. The loop is short, and auditability benefits from seeing every prompt and message. Add tracing and retries yourself.</p></details></div>
+    <div class="ex"><p><strong>4. Permissions.</strong> An agent can read files, edit files and run shell commands. Which policy would you give it on your laptop?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Auto-approve reads and searches; ask for edits at first (or allow them within the project folder); ask for shell commands except allow-listed ones like the test command; never auto-approve network access, pushes or deletions outside the project. Or run it in a sandbox and allow more.</p></details></div>
+    <div class="ex"><p><strong>5. Multi-agent.</strong> A task needs one 40-step debugging session in a single service. Should it be multi-agent?</p>
+      <details class="sol"><summary>Show the solution</summary><p>No. The work is sequential and tightly coupled; subagents would lack shared context. Use one agent, perhaps with a subagent for a self-contained side search.</p></details></div>
+    <div class="ex"><p><strong>6. MCP or A2A?</strong> Your agent needs to query your company's Postgres database. And separately, to ask a supplier's procurement agent for a quote that takes a day to prepare. Which protocol for each?</p>
+      <details class="sol"><summary>Show the solution</summary><p>MCP for the database: it is a tool/data source. A2A for the supplier: an independent agent handling a long-running task with its own internals.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="69">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/designing_good_tools.htm" target="_blank" rel="noopener">Designing Good Tools for Agents</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/teaching_your_agent_new_skills.htm" target="_blank" rel="noopener">Teaching Your Agent New Skills</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/agent_frameworks.htm" target="_blank" rel="noopener">Agent Frameworks vs. Calling Model APIs Directly</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/agent_harnesses.htm" target="_blank" rel="noopener">Agent Harnesses</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/multi_agent_systems.htm" target="_blank" rel="noopener">Multi-Agent Systems</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/model_context_protocol.htm" target="_blank" rel="noopener">Model Context Protocol (MCP)</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/a2a_protocol.htm" target="_blank" rel="noopener">Agent2Agent (A2A)</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Anthropic, <em>Writing Effective Tools for Agents, with Agents</em> (2025).</li>
+      <li>Anthropic, <em>Equipping Agents for the Real World with Agent Skills</em> (2025), and the specification at agentskills.io.</li>
+      <li>Anthropic, <em>How We Built Our Multi-Agent Research System</em> (June 2025).</li>
+      <li>The Model Context Protocol specification, modelcontextprotocol.io.</li>
+      <li>The A2A protocol specification, a2a-protocol.org.</li>
+      <li>Linux Foundation, announcement of the Agentic AI Foundation (December 2025).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 10 done.</h2><p>Mark it finished, then go on to Module 11 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

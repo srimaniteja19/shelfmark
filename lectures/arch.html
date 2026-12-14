@@ -1,0 +1,253 @@
+<div class="cover-art" data-plate="cover" aria-label="Requests flowing through a gateway that routes them to different models"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Part 3 is about running AI in production, where the questions change from "does it work?" to "does it keep working, for everyone, at a cost we can afford?" This module covers the architecture around model calls: gateways that centralise keys and quotas, routing that sends each request to the cheapest model that can handle it, streaming, queues and batch jobs, fallbacks when a provider fails, human approval for risky actions, deploying agents, a worked Slack bot, and the MLOps practices that hold it together.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain what a model gateway does and why most companies end up with one.</li>
+        <li>Route requests between models and reason about the cost and quality trade-off.</li>
+        <li>Choose between streaming, synchronous, queued and batch processing.</li>
+        <li>Design fallbacks and approval gates.</li>
+        <li>Describe what it takes to deploy an agent, using a Slack bot as an example.</li>
+        <li>Say what MLOps adds when the "model" is a prompt and an API.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Model and AI gateways</td><td>One door for every model call</td></tr>
+        <tr><td>2</td><td>Routing to cheaper models</td><td>Pay for capability only when the task needs it</td></tr>
+        <tr><td>3</td><td>Streaming</td><td>Show progress while the model is still writing</td></tr>
+        <tr><td>4</td><td>Queues, batch and real time</td><td>Not every request needs an answer now</td></tr>
+        <tr><td>5</td><td>Fallback models</td><td>Providers fail; plan the second choice</td></tr>
+        <tr><td>6</td><td>Human approval</td><td>A person signs off where mistakes are expensive</td></tr>
+        <tr><td>7</td><td>Deploying an agent</td><td>Long-running, stateful, and holding credentials</td></tr>
+        <tr><td>8</td><td>A chatbot inside Slack</td><td>All of the above, in one familiar product</td></tr>
+        <tr><td>9</td><td>MLOps</td><td>Versioning, evaluation and monitoring for AI parts</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Model and AI gateways" data-short="Part 1 · Gateways">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Model gateways and AI gateways</h2>
+    <p>When every team calls model providers directly, nobody knows the total spend, keys leak into repositories, and one runaway script can exhaust everyone's rate limit.</p>
+    <p class="orig">Original series: lessons 90 and 91, Model Gateway for Keys, Quotas, and Routing; AI Gateways: One Account, Many Models</p></div></div></header>
+  <div class="col">
+    <p>A <strong>model gateway</strong> is a service that sits between your applications and the model providers. Every model call goes through it. In exchange it provides:</p>
+    <ul>
+      <li><strong>Keys in one place.</strong> Applications get internal credentials; provider keys never leave the gateway.</li>
+      <li><strong>Quotas and budgets</strong> per team, app or user, enforced before a request reaches the provider.</li>
+      <li><strong>Routing</strong> to different models and providers by rule (Part 2), and fallbacks when one fails (Part 5).</li>
+      <li><strong>One API</strong>, so switching provider is a configuration change, not a code change.</li>
+      <li><strong>Logging, tracing and cost accounting</strong> for every call (Module 16), plus policy checks such as redacting personal data (Module 16).</li>
+      <li><strong>Caching</strong> of repeated requests (Module 14).</li>
+    </ul>
+    <p>You can run one yourself (open-source proxies such as LiteLLM) or use a hosted <strong>AI gateway</strong>: services such as OpenRouter, Cloudflare AI Gateway and Vercel AI Gateway give one account, one bill and one API across many providers' models. Hosted gateways are the quickest way to try many models; a self-run gateway gives more control over data and policy.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Quotas at the gateway</b><span>Simulated · 60 seconds</span></div><div class="pb" data-plate="gateway"></div>
+    <figcaption class="pn">Three teams share one provider limit. The gateway gives each team a token bucket: it refills at a steady rate, and each request takes a token. A runaway batch job hits its own limit instead of everyone's.</figcaption></div></figure>
+  <div class="col">
+    <p>The gateway is now on every request's critical path, so it must be fast, highly available and well monitored. Treat it like any other core piece of infrastructure.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Routing to cheaper models" data-short="Part 2 · Routing">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Routing easy tasks to cheaper models</h2>
+    <p>Most requests don't need the most capable model. Sending them to a smaller one can cut cost several-fold, if you can tell which requests those are.</p>
+    <p class="orig">Original series: lesson 92, Routing Easy Tasks to Cheaper Models</p></div></div></header>
+  <div class="col">
+    <p>Model families come in sizes (Module 5), and the price gap between the smallest and the largest is often ten times or more per token. A <strong>router</strong> decides per request which model to call.</p>
+    <ul>
+      <li><strong>Rules</strong>: by endpoint or task type ("classification always goes to the small model"). Simple and predictable.</li>
+      <li><strong>A classifier</strong>: a small model or a trained classifier predicts how hard the request is, and sends it to the large model only above a threshold.</li>
+      <li><strong>A cascade</strong>: try the small model first; if its answer fails a check (low confidence, invalid format, a judge's verdict), retry with the large one. You pay twice for the hard cases, but you know the cheap answer passed.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · The router's threshold</b><span>Drag the threshold</span></div><div class="pb" data-plate="router"></div>
+    <figcaption class="pn">A simulated workload of 1,000 requests of varying difficulty. The small model's accuracy drops on hard requests; the router's difficulty estimate is imperfect. Prices are illustrative, with the large model 12 times the small one.</figcaption></div></figure>
+  <div class="col">
+    <p>The curve has a typical shape: a large share of the savings comes with almost no loss in quality, and then quality falls off a cliff. Where to sit on it is a business decision, and it can't be made without an evaluation set (Module 15) that measures quality on your real traffic.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Streaming" data-short="Part 3 · Streaming">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Streaming responses</h2>
+    <p>A model writes token by token anyway. Streaming simply shows the tokens as they're produced instead of waiting for the end.</p>
+    <p class="orig">Original series: lesson 93, Streaming Responses</p></div></div></header>
+  <div class="col">
+    <p>A 600-token answer at 60 tokens a second takes ten seconds to generate. Without streaming, the user stares at a spinner for ten seconds. With streaming, text starts appearing after the <strong>time to first token</strong> (often under a second, Module 14) and they can start reading. The total time is the same; the experience isn't.</p>
+    <p>Model APIs stream using server-sent events (SSE): one long HTTP response carrying a sequence of small events, each with the next piece of text (or of a tool call). Your server can pass the stream through to the browser, also over SSE or a WebSocket.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Same answer, two experiences</b><span>Press play</span></div><div class="pb" data-plate="stream"></div>
+    <figcaption class="pn">Both panes receive the same answer at the same speed. One shows text as it arrives; the other waits for the end.</figcaption></div></figure>
+  <div class="col">
+    <h3>Things streaming complicates</h3>
+    <ul>
+      <li><strong>Validation.</strong> You can't check JSON against a schema, or filter unsafe content, until you've seen enough of it. Stream to users, but validate before acting on the output.</li>
+      <li><strong>Errors mid-stream.</strong> A failure after 200 tokens needs a visible "something went wrong" and a retry path, not a half-answer that looks complete.</li>
+      <li><strong>Proxies and buffering.</strong> Some load balancers and frameworks buffer responses, which silently turns streaming off. Test the whole path.</li>
+      <li><strong>Cancellation.</strong> If the user navigates away, cancel the upstream request; you're paying for every token.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Queues, batch and real time" data-short="Part 4 · Queues and batch">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Queues, batch and real-time inference</h2>
+    <p>A user typing in a chat box needs an answer now. A nightly job summarising 50,000 tickets needs an answer by morning. They should not be built the same way.</p>
+    <p class="orig">Original series: lessons 94 and 95, Async Processing with Queues; Batch vs. Real-Time Inference</p></div></div></header>
+  <div class="col">
+    <p>Model calls are slow (seconds to minutes) and rate-limited. Doing them inside a web request ties up a connection and times out under load. <strong>Asynchronous processing</strong> decouples the two: the web request puts a job on a queue and returns immediately with a job id; workers take jobs from the queue, call the model, store the result, and notify the client (by polling, a webhook, or a push to the browser).</p>
+    <p>Queues absorb bursts (the queue grows, then drains), let you control concurrency (so you stay under provider rate limits), and make retries safe and automatic. They're the same tool you'd use for any slow, fallible work (see this library's System Design track on events and Kafka).</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · A burst of work</b><span>Simulated</span></div><div class="pb" data-plate="queue"></div>
+    <figcaption class="pn">Five minutes of requests with a burst in the middle. Each model call takes about eight seconds. Synchronous handling has a 30-second timeout; the queued version holds work until a worker is free.</figcaption></div></figure>
+  <div class="col">
+    <h3>Batch inference</h3>
+    <p>Some work doesn't need an answer in minutes at all. Model providers including Anthropic and OpenAI offer <strong>batch APIs</strong>: you submit thousands of requests in one job and collect results later (they promise completion within 24 hours, usually much sooner) at about half the normal price. Evaluations, backfills, nightly summaries and data labelling are natural fits.</p>
+    <table>
+      <thead><tr><th>Mode</th><th>Latency</th><th>Cost</th><th>Use for</th></tr></thead>
+      <tbody>
+        <tr><td>Real time, streamed</td><td>First token in about a second</td><td>Full price</td><td>Chat, copilots, anything a person waits on</td></tr>
+        <tr><td>Queued (async)</td><td>Seconds to minutes</td><td>Full price</td><td>Document processing, agents, user-triggered long jobs</td></tr>
+        <tr><td>Batch API</td><td>Up to 24 hours</td><td>About half price</td><td>Evaluations, backfills, nightly jobs</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Fallback models" data-short="Part 5 · Fallbacks">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Fallback models</h2>
+    <p>Every model provider has outages, overloads and rate-limit errors. If your product depends on one, plan what happens when it says no.</p>
+    <p class="orig">Original series: lesson 96, Fallback Models</p></div></div></header>
+  <div class="col">
+    <p>A <strong>fallback chain</strong> lists what to try in order: the primary model; the same model through another provider or region (many models are offered by their maker and by cloud platforms); a different model of similar quality; a smaller model; and finally a graceful non-AI response (Module 16). The gateway from Part 1 is the natural place to implement it.</p>
+    <p>Two details make fallbacks work. Retry only errors that might succeed on retry (overloads, timeouts, rate limits), never invalid requests. And add a <strong>circuit breaker</strong>: after a run of failures, stop calling the primary for a while and go straight to the fallback, so users don't each wait through a timeout first (Module 16 covers both in depth).</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · An outage</b><span>Pick a strategy</span></div><div class="pb" data-plate="fallback"></div>
+    <figcaption class="pn">Simulated: twenty minutes of traffic during which the primary provider fails most requests for eight minutes.</figcaption></div></figure>
+  <div class="col">
+    <p>A fallback model is a different model. Prompts tuned for one may behave differently on another, and output formats can shift. Run your evaluation set against every model in the chain before you need it, not during the outage.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Human approval" data-short="Part 6 · Approval">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Human approval for risky actions</h2>
+    <p>An agent drafting an email is low risk. An agent sending it to 40,000 customers is not. The difference should be a person.</p>
+    <p class="orig">Original series: lesson 97, Human Approval for Risky Actions</p></div></div></header>
+  <div class="col">
+    <p>Module 10 set permissions for a coding agent on one laptop. In a product, the same idea becomes part of the architecture. For each action an agent can take, ask: is it reversible, how many people does it affect, does it spend money or reveal data? Actions that fail those tests pause for approval.</p>
+    <ul>
+      <li><strong>Pause properly.</strong> The agent's state is saved (a durable workflow, as in the System Design track's Temporal lecture, works well), an approval request is created, and the run resumes when someone answers, possibly hours later.</li>
+      <li><strong>Show what matters.</strong> The approver needs the exact action and its effects ("Refund 1,240 EUR to order 88213; customer has 2 previous refunds this year"), not the agent's whole transcript.</li>
+      <li><strong>Make "no" useful.</strong> Rejections with a reason go back to the agent, and into the evaluation set.</li>
+      <li><strong>Set expiry and defaults.</strong> Unanswered approvals should expire safely (do nothing), not silently proceed.</li>
+      <li><strong>Watch the rate.</strong> If people approve 99.8% of requests without changes, the gate may be ready to become automatic for that category, with sampling. If they reject 30%, fix the agent before scaling it.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Deploying an agent" data-short="Part 7 · Deploying">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Deploying an agent</h2>
+    <p>A chatbot is a stateless request and response. An agent is a long-running process with state, tools and credentials, which makes deployment a different problem.</p>
+    <p class="orig">Original series: lesson 98, Deploying an Agent</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Run it as a job, not a request.</strong> Agent runs take minutes; use queues and workers (Part 4), and a durable workflow engine if runs must survive restarts or wait for approvals.</li>
+      <li><strong>Persist state.</strong> Store the conversation, tool results and progress so a run can resume, be inspected, and be replayed when debugging.</li>
+      <li><strong>Isolate execution.</strong> If the agent runs code or a browser, do it in a sandbox (a container or micro-VM) per run, with limited network access.</li>
+      <li><strong>Scope credentials.</strong> Give each run the narrowest credentials that work, ideally acting as the user who started it (Module 8's permissions), with short expiry. Never hand the agent your admin key.</li>
+      <li><strong>Limit everything.</strong> Steps, tokens, money and wall-clock time per run (Module 9), plus concurrency per user and overall.</li>
+      <li><strong>Trace every step</strong> (Module 16), and version the whole agent: prompt, tools, model and settings deploy together, with a way to roll back.</li>
+      <li><strong>Roll out gradually.</strong> Internal users first, then a small percentage, comparing outcomes against the previous version (Module 15).</li>
+    </ul>
+    <p>Model providers and cloud platforms increasingly offer managed agent runtimes that handle sandboxing, state and scaling. They save work; the decisions above remain yours.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="A chatbot inside Slack" data-short="Part 8 · Slack bot">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>How a chatbot inside Slack works</h2>
+    <p>A Slack assistant looks simple from the outside. Inside, it uses most of this module.</p>
+    <p class="orig">Original series: lesson 99, How a Chatbot Inside Slack Works</p></div></div></header>
+  <div class="col">
+    <ol>
+      <li><strong>An event arrives.</strong> Someone mentions the bot or messages it. Slack sends an event to your app, either as an HTTP request (the Events API) or over a WebSocket (Socket Mode).</li>
+      <li><strong>Acknowledge immediately.</strong> Slack expects a response to its request within three seconds and retries otherwise. A model call takes longer, so the app acknowledges at once and puts the work on a queue (Part 4). It also de-duplicates retried events.</li>
+      <li><strong>Gather context.</strong> A worker fetches the thread history, looks up who asked and what they may see, and retrieves relevant documents with permission filters (Module 8).</li>
+      <li><strong>Call the model</strong> through the gateway (Part 1), with tools for actions such as creating a ticket, behind approvals where needed (Part 6).</li>
+      <li><strong>Reply in the thread.</strong> Post the answer, ideally streamed: since October 2025 Slack's API has had methods for streaming message text (<code>chat.startStream</code>, <code>chat.appendStream</code>, <code>chat.stopStream</code>), and older apps edit a message repeatedly with <code>chat.update</code>.</li>
+      <li><strong>Collect feedback</strong> with reaction or button events, and log everything with the thread id for tracing.</li>
+    </ol>
+    <p>Two Slack-specific traps: rate limits on posting and editing messages (stream in chunks, not token by token), and channel visibility, since a bot answering in a public channel must not reveal documents only the asker can see.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="MLOps" data-short="Part 9 · MLOps">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>What is MLOps?</h2>
+    <p>DevOps made shipping software routine. MLOps does the same for the parts of a system whose behaviour comes from data and models rather than code alone.</p>
+    <p class="orig">Original series: lesson 100, What Is MLOps?</p></div></div></header>
+  <div class="col">
+    <p>Classic MLOps grew up around models you train yourself: versioned datasets, reproducible training pipelines, a model registry, deployment, and monitoring for <strong>drift</strong> (production data no longer looking like training data). With API-based LLMs you may never train anything, but the same disciplines apply to what you do control. The LLM-flavoured version is sometimes called LLMOps.</p>
+    <table>
+      <thead><tr><th>Practice</th><th>Applied to an LLM product</th></tr></thead>
+      <tbody>
+        <tr><td>Version everything</td><td>Prompts, tool definitions, model ids, sampling settings, retrieval config and the index, deployed together</td></tr>
+        <tr><td>Reproducible pipelines</td><td>Indexing and embedding jobs (Module 8), fine-tuning runs (Module 12)</td></tr>
+        <tr><td>Evaluate before release</td><td>Golden datasets and regression tests on every change (Module 15)</td></tr>
+        <tr><td>Monitor in production</td><td>Quality signals, cost, latency, refusal and error rates (Modules 14 and 16)</td></tr>
+        <tr><td>Watch for drift</td><td>New kinds of user questions; a provider updating a model behind the same name</td></tr>
+        <tr><td>Close the loop</td><td>Failures and feedback become eval cases and fixes (Module 15)</td></tr>
+      </tbody>
+    </table>
+    <div class="keyidea">In an LLM product, the prompt is code, the model is a dependency, and the evaluation set is the test suite. Treat each accordingly.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Gateway case.</strong> Five teams call two providers directly. Finance asks what AI cost last month, by team. What's your first step?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Put a gateway in front of all model calls, issue per-team credentials, and log tokens and cost per request. Until then, the answer is guesswork from provider invoices.</p></details></div>
+    <div class="ex"><p><strong>2. Router.</strong> Routing 70% of traffic to a small model cuts cost by 60% and drops measured quality from 94% to 91%. Is it worth it?</p>
+      <details class="sol"><summary>Show the solution</summary><p>It depends on what those three points are. Look at which requests got worse: if they are high-value or high-risk, route them to the large model by rule and keep the savings elsewhere.</p></details></div>
+    <div class="ex"><p><strong>3. Mode.</strong> Choose real time, queued or batch: (a) re-embedding 2 million documents after a model change; (b) generating a 30-page report when a user clicks "Create"; (c) autocomplete in a text box.</p>
+      <details class="sol"><summary>Show the solution</summary><p>(a) Batch (or a throttled queue): nobody is waiting. (b) Queued, with progress updates and a notification when done. (c) Real time, with a small fast model.</p></details></div>
+    <div class="ex"><p><strong>4. Fallback.</strong> Your fallback model returns JSON with slightly different field names, breaking the app during an outage. What practice was missing?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Running the evaluation and schema tests against every model in the chain before deploying it, and using structured outputs with a schema (Module 6) so all models must return the same shape.</p></details></div>
+    <div class="ex"><p><strong>5. Slack.</strong> Your bot sometimes answers the same question twice. Why?</p>
+      <details class="sol"><summary>Show the solution</summary><p>It probably took more than three seconds to acknowledge the event, so Slack retried it. Acknowledge immediately, process on a queue, and de-duplicate by event id.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="90">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/model_gateway.htm" target="_blank" rel="noopener">Model Gateway for Keys, Quotas, and Routing</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/ai_gateways.htm" target="_blank" rel="noopener">AI Gateways: One Account, Many Models</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/routing_to_cheaper_models.htm" target="_blank" rel="noopener">Routing Easy Tasks to Cheaper Models</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/streaming_responses.htm" target="_blank" rel="noopener">Streaming Responses</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/async_processing_with_queues.htm" target="_blank" rel="noopener">Async Processing with Queues</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/batch_vs_realtime_inference.htm" target="_blank" rel="noopener">Batch vs. Real-Time Inference</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/fallback_models.htm" target="_blank" rel="noopener">Fallback Models</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/human_approval_for_risky_actions.htm" target="_blank" rel="noopener">Human Approval for Risky Actions</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/deploying_an_agent.htm" target="_blank" rel="noopener">Deploying an Agent</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/slack_chatbot.htm" target="_blank" rel="noopener">How a Chatbot Inside Slack Works</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_mlops.htm" target="_blank" rel="noopener">What Is MLOps?</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Lingjiao Chen, Matei Zaharia and James Zou, <em>FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance</em> (2023).</li>
+      <li>Isaac Ong and colleagues, <em>RouteLLM: Learning to Route LLMs with Preference Data</em> (2024).</li>
+      <li>D. Sculley and colleagues, <em>Hidden Technical Debt in Machine Learning Systems</em> (2015).</li>
+      <li>Chip Huyen, <em>Designing Machine Learning Systems</em> (2022) and <em>AI Engineering</em> (2024).</li>
+      <li>Slack's documentation on developing AI apps (docs.slack.dev).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 13 done.</h2><p>Mark it finished, then go on to Module 14 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

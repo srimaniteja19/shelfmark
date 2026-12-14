@@ -1,0 +1,274 @@
+<div class="cover-art" data-plate="cover" aria-label="Attention lines connecting the word it to the other words in a sentence"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">Module 1 treated the model as a box that predicts the next token. This module opens the box: the tensors it computes with, the attention mechanism at the heart of the transformer, the cache that makes long chats expensive, the architectures that save compute, and why training one takes a data centre and trillions of words.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain what a tensor is and read tensor shapes.</li>
+        <li>Explain how tokens become vectors and how attention mixes information between them.</li>
+        <li>Describe a transformer block and why models stack dozens of them.</li>
+        <li>Explain the KV cache, and estimate its memory for a model and context length.</li>
+        <li>Tell dense models from mixture-of-experts models, and what "active parameters" means.</li>
+        <li>Estimate the compute and memory needed to train a model.</li>
+        <li>Explain scaling laws and the compute-optimal balance between model size and data.</li>
+        <li>Describe where training data comes from and why its quality matters as much as its size.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">The calculators use standard published approximations (such as roughly 6 × parameters × tokens for training compute) and say so. Real systems differ in the details, but the orders of magnitude hold.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Tensors</td><td>Every number in a model lives in a multi-dimensional array</td></tr>
+        <tr><td>2</td><td>From tokens to vectors</td><td>Each token becomes a long list of numbers</td></tr>
+        <tr><td>3</td><td>Attention</td><td>Each token gathers information from the tokens that matter to it</td></tr>
+        <tr><td>4</td><td>The transformer block</td><td>Attention, then a feed-forward network, stacked many times</td></tr>
+        <tr><td>5</td><td>The KV cache</td><td>Remember past work so each new token is cheap, at a cost in memory</td></tr>
+        <tr><td>6</td><td>Kinds of models</td><td>Dense, mixture of experts, and alternatives</td></tr>
+        <tr><td>7</td><td>Why training takes a data centre</td><td>Memory and arithmetic far beyond one machine</td></tr>
+        <tr><td>8</td><td>Scaling laws</td><td>Loss falls predictably with size, data and compute</td></tr>
+        <tr><td>9</td><td>Training data</td><td>Trillions of tokens, filtered hard</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Tensors" data-short="Part 1 · Tensors">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Tensors</h2>
+    <p>A tensor is an array of numbers with any number of dimensions. Its shape, a short list like [8, 2048, 4096], says how big each dimension is. Models are made of tensors and compute with tensors.</p>
+    <p class="orig">Original series: lesson 22, What Is a Tensor?</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Dimensions</th><th>Name</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>Scalar</td><td>A single loss value: 2.31</td></tr>
+        <tr><td>1</td><td>Vector</td><td>One token's embedding: 4,096 numbers</td></tr>
+        <tr><td>2</td><td>Matrix</td><td>A weight matrix: [4096, 4096]</td></tr>
+        <tr><td>3</td><td>3-D tensor</td><td>A batch of sequences: [batch, tokens, features]</td></tr>
+        <tr><td>4+</td><td>Higher</td><td>A batch of images: [batch, height, width, colour channels]</td></tr>
+      </tbody>
+    </table>
+    <p>The reason everything is phrased as tensors is speed. GPUs are built to do the same arithmetic on thousands of numbers at once, and the core operation of neural networks, multiplying matrices, maps perfectly onto them. When an engineer says a model "doesn't fit", they usually mean its tensors don't fit in GPU memory, so it helps to know how big they are.</p>
+    <p>Each number takes 4 bytes in 32-bit floating point, 2 bytes in the 16-bit formats (FP16, BF16) commonly used for training and serving, and 1 byte or less when <strong>quantized</strong> (Module 14). That's why a 70-billion-parameter model is about 140 GB in 16-bit and about 35 GB at 4 bits.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Shapes and sizes</b><span>Change the dimensions</span></div><div class="pb" data-plate="tensor"></div>
+    <figcaption class="pn">The activations flowing through one layer of a model: a batch of sequences, each token represented by a vector. Memory is for this one tensor only.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="From tokens to vectors" data-short="Part 2 · Token vectors">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>From tokens to vectors</h2>
+    <p>The model's first step looks each token ID up in a big table and replaces it with a vector of a few thousand numbers. Everything after that is arithmetic on those vectors.</p>
+    <p class="orig">Original series: lesson 23, How Transformers and Attention Work</p></div></div></header>
+  <div class="col">
+    <p>The <strong>embedding table</strong> has one row per token in the vocabulary. With a 100,000-token vocabulary and 4,096 numbers per row, it's a [100000, 4096] tensor: about 400 million parameters before the model has done anything clever. The rows are learned during training, and tokens used in similar ways end up with similar vectors (the idea behind embeddings in Module 7, and AI 2 on this site).</p>
+    <p>A table lookup loses word order: "dog bites man" and "man bites dog" contain the same vectors. So the model also adds <strong>position</strong> information. The original transformer added a fixed pattern of sine waves to each position; most modern models use <strong>rotary position embeddings</strong> (RoPE), which rotate parts of each vector by an angle that depends on position, so that attention can tell how far apart two tokens are.</p>
+    <p>From here on, think of the input as a grid: one row per token, one column per feature. Each layer of the model rewrites every row, using information from the other rows. By the last layer, the row for the final token holds what the model needs to predict the next one.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Attention" data-short="Part 3 · Attention">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Attention</h2>
+    <p>Attention lets every token look at the other tokens and pull in information from the ones relevant to it. In "the animal didn't cross the street because it was too tired", attention is how "it" finds "animal".</p>
+    <p class="orig">Original series: lesson 23, How Transformers and Attention Work</p></div></div></header>
+  <div class="col">
+    <p>Each token's vector is multiplied by three learned matrices to produce three new vectors:</p>
+    <ul>
+      <li>a <strong>query</strong>: what this token is looking for;</li>
+      <li>a <strong>key</strong>: what this token offers, for matching against queries;</li>
+      <li>a <strong>value</strong>: the information it hands over if chosen.</li>
+    </ul>
+    <p>For a given token, the model compares its query with every earlier token's key (a dot product: large when they point the same way), turns the scores into weights that sum to 1 with a softmax, and takes the weighted average of the values. That average is mixed back into the token's vector.</p>
+    <div class="formula">Attention(<i>Q</i>, <i>K</i>, <i>V</i>) = softmax(<i>Q</i><i>K</i><sup>T</sup> / √<i>d</i>) <i>V</i></div>
+    <p>In a language model each token may only look backwards (it mustn't see the future it is trying to predict), which is called <strong>causal</strong> attention. Models run many attention <strong>heads</strong> in parallel, each with its own matrices, so one head can track grammar, another which noun a pronoun refers to, another quotation marks, and so on. Nobody assigns these jobs; they are learned.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Where does "it" look?</b><span>Change one word, pick a token</span></div><div class="pb" data-plate="attention"></div>
+    <figcaption class="pn">Real softmax attention over small hand-made vectors, built so the mechanism is visible. In a trained model the vectors have thousands of learned dimensions, but the arithmetic is exactly this.</figcaption></div></figure>
+  <div class="col">
+    <p>Attention compares every token with every earlier token, so the work grows with the square of the sequence length. Doubling the context roughly quadruples the attention cost, which is one reason long contexts are slow and dear, and why so much engineering effort goes into making attention cheaper.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="The transformer block" data-short="Part 4 · Transformer block">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>The transformer block</h2>
+    <p>A transformer is a stack of identical blocks. Each block has an attention step, where tokens exchange information, and a feed-forward step, where each token is processed on its own. Large models stack 30 to over 100 blocks.</p>
+    <p class="orig">Original series: lesson 23, How Transformers and Attention Work</p></div></div></header>
+  <div class="col">
+    <ol>
+      <li><strong>Normalise</strong> each token's vector to keep the numbers in a stable range.</li>
+      <li><strong>Attention</strong>: gather information from other tokens (Part 3).</li>
+      <li><strong>Add</strong> the result to the original vector. This <strong>residual connection</strong> means each block only adds a refinement, and it lets training signals flow through very deep stacks.</li>
+      <li><strong>Normalise</strong> again.</li>
+      <li><strong>Feed-forward network</strong>: a small two-layer network applied to each token separately, usually about four times wider than the vector. Much of the model's stored knowledge appears to live in these layers, and they hold most of the parameters.</li>
+      <li><strong>Add</strong> the result back, again residually.</li>
+    </ol>
+    <p>After the last block, the final token's vector is multiplied by a matrix with one column per vocabulary token, giving a score for every possible next token. A softmax turns the scores into probabilities: the bar chart you saw in Module 1.</p>
+    <div class="keyidea">Attention moves information between tokens; the feed-forward layers transform it within each token. Stack that pair dozens of times and the model can build up surprisingly abstract representations from plain text.</div>
+    <p>Why did the transformer win? Earlier recurrent networks read text one token at a time, so training couldn't be spread across a GPU's thousands of cores. A transformer processes every position of a training sequence at once, which made it practical to train on vastly more data. Module 1's "bitter lesson" again: the architecture that scaled best won.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="The KV cache" data-short="Part 5 · KV cache">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>The KV cache</h2>
+    <p>When generating, each new token needs the keys and values of every earlier token, in every layer. Recomputing them each time would be wasteful, so they are cached. The cache is fast but large, and it grows with every token in every conversation being served.</p>
+    <p class="orig">Original series: lesson 24, The KV Cache: Why Long Chats Eat Memory</p></div></div></header>
+  <div class="col">
+    <p>Generation has two phases. <strong>Prefill</strong> processes the whole prompt in one parallel pass and stores every token's keys and values. <strong>Decode</strong> then produces one token at a time: the new token computes its own query, key and value, attends over the cached keys and values, and appends its own to the cache.</p>
+    <div class="formula">KV cache bytes = 2 × layers × KV heads × head size × tokens × bytes per number</div>
+    <p>The 2 is for keys and values. For a 70B-class model with 80 layers, 8 key-value heads of size 128 and 16-bit numbers, that is about 320 KB per token, so a 32,000-token conversation needs around 10 GB of GPU memory for its cache alone, on top of the weights. A server holding many long conversations at once runs out of cache memory long before it runs out of arithmetic.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · How big is the cache?</b><span>Pick a model and a workload</span></div><div class="pb" data-plate="kvcache"></div>
+    <figcaption class="pn">Uses the formula above with model shapes typical of open models at each size. The GPU line assumes 80 GB cards.</figcaption></div></figure>
+  <div class="col">
+    <h3>How models shrink the cache</h3>
+    <ul>
+      <li><strong>Grouped-query attention</strong> (GQA): many query heads share a few key-value heads. Going from 64 KV heads to 8 cuts the cache by 8×, with little quality loss. Most current open models use it.</li>
+      <li><strong>Paged memory</strong>: serving systems such as vLLM store the cache in small pages, like an operating system does, so memory isn't wasted on reserved-but-unused space.</li>
+      <li><strong>Quantizing the cache</strong> to 8 or 4 bits.</li>
+      <li><strong>Prefix caching</strong>: reuse the cache for a shared prompt prefix across requests. This is how providers can charge less for cached prompts (Module 14).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Kinds of models" data-short="Part 6 · Model types">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Kinds of models</h2>
+    <p>In a dense model every parameter is used for every token. A mixture-of-experts model has many parallel feed-forward "experts" and a router that sends each token to only a few, so it can be huge while each token stays cheap.</p>
+    <p class="orig">Original series: lesson 25, Types of AI Models: Dense, Mixture of Experts, and More</p></div></div></header>
+  <div class="col">
+    <p>In a <strong>mixture of experts</strong> (MoE), the feed-forward layer in each block is replaced by, say, 8 or 64 or more experts, plus a small <strong>router</strong> network. For each token, the router scores the experts and picks the top few. Only those run. Two published examples:</p>
+    <table>
+      <thead><tr><th>Model</th><th>Total parameters</th><th>Active per token</th><th>Routing</th></tr></thead>
+      <tbody>
+        <tr><td>Mixtral 8x7B (2023)</td><td class="num">about 47B</td><td class="num">about 13B</td><td>2 of 8 experts</td></tr>
+        <tr><td>DeepSeek-V3 (2024)</td><td class="num">671B</td><td class="num">37B</td><td>8 of 256 routed experts, plus a shared one</td></tr>
+      </tbody>
+    </table>
+    <p>The trade-off: compute per token follows the <strong>active</strong> parameters, but memory follows the <strong>total</strong>, because every expert must be loaded and ready. MoE models give more knowledge per unit of compute, at the cost of more memory and trickier training (the router must spread work evenly, or some experts sit idle while others are swamped).</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Route tokens to experts</b><span>Compare dense and MoE</span></div><div class="pb" data-plate="moe"></div>
+    <figcaption class="pn">A toy router sends each token of a sentence to its top experts. The numbers below compare a dense model with an MoE model of the same total size.</figcaption></div></figure>
+  <div class="col">
+    <h3>Other families</h3>
+    <ul>
+      <li><strong>Encoder models</strong> such as BERT read the whole input in both directions and are used for classification and embeddings, not generation.</li>
+      <li><strong>State-space and hybrid models</strong> (Mamba and successors) replace some or all attention with mechanisms whose cost grows linearly with length, aiming at very long inputs. Several recent models mix the two.</li>
+      <li><strong>Multimodal models</strong> take images, audio or video as well as text (Module 4).</li>
+      <li><strong>Small models</strong>, often distilled from larger ones, trade some quality for speed and cost (Module 5).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Why training takes a data centre" data-short="Part 7 · Training compute">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Why training takes a data centre</h2>
+    <p>Training a frontier model needs around 10<sup>25</sup> arithmetic operations and terabytes of fast memory. No single machine comes close, so training is split across thousands of GPUs working in lockstep for months.</p>
+    <p class="orig">Original series: lesson 26, Why Training Takes a Data Center</p></div></div></header>
+  <div class="col">
+    <h3>Compute</h3>
+    <p>A standard rule of thumb: training costs about 6 floating-point operations per parameter per training token (2 for the forward pass, 4 for the backward pass).</p>
+    <div class="formula">training FLOPs ≈ 6 × parameters × tokens</div>
+    <p>Meta's paper on Llama 3 reports that the 405-billion-parameter model was trained on about 15.6 trillion tokens using about 3.8 × 10<sup>25</sup> FLOPs, on up to 16,000 H100 GPUs. 6 × 405 billion × 15.6 trillion ≈ 3.8 × 10<sup>25</sup>: the rule of thumb lands right on it.</p>
+    <h3>Memory</h3>
+    <p>Training stores much more than the weights. With the common Adam optimiser in mixed precision, each parameter needs roughly 16 bytes: the 16-bit weight, its 16-bit gradient, a 32-bit master copy, and two 32-bit optimiser statistics. A 70B model therefore needs over a terabyte for training state alone, plus memory for activations, when one top GPU holds 80 to around 190 GB.</p>
+    <h3>Splitting the work</h3>
+    <ul>
+      <li><strong>Data parallelism</strong>: copies of the model process different batches and average their gradients.</li>
+      <li><strong>Tensor parallelism</strong>: each big matrix is split across GPUs in the same server.</li>
+      <li><strong>Pipeline parallelism</strong>: different layers live on different GPUs, and batches flow through like an assembly line.</li>
+      <li><strong>Sharding</strong> the optimiser state (ZeRO, FSDP), so no GPU holds a full copy.</li>
+    </ul>
+    <p>All of this needs extremely fast networking between GPUs, and a run lasting months must survive hardware failures, which at this scale happen daily. Power and cooling become the limiting resources: large clusters draw tens to hundreds of megawatts.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Estimate a training run</b><span>Pick a size and a dataset</span></div><div class="pb" data-plate="train"></div>
+    <figcaption class="pn">Assumes 6 × parameters × tokens FLOPs, H100-class GPUs sustaining 400 trillion FLOPs per second (about 40% of their 16-bit peak), and 16 bytes of training state per parameter. Real runs vary widely.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Scaling laws" data-short="Part 8 · Scaling laws">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Scaling laws</h2>
+    <p>As you add parameters, data and compute, a model's loss falls along smooth, predictable curves. That predictability is why labs can plan billion-dollar training runs, and it tells them how to split a budget between model size and data.</p>
+    <p class="orig">Original series: lesson 27, Scaling Laws and the Data Behind LLMs</p></div></div></header>
+  <div class="col">
+    <p>In 2020, Kaplan and colleagues at OpenAI showed that loss follows power laws in model size, dataset size and compute across many orders of magnitude. In 2022, DeepMind's <em>Chinchilla</em> paper (Hoffmann and colleagues) refined the question: for a fixed compute budget, what mix of parameters and tokens gives the lowest loss? Their answer was to grow both roughly equally, at about <strong>20 training tokens per parameter</strong>, which showed that many earlier models were too big for the data they were trained on.</p>
+    <p>The Chinchilla authors fitted a formula of this shape:</p>
+    <div class="formula">loss(<i>N</i>, <i>D</i>) = <i>E</i> + <i>A</i> / <i>N</i><sup>α</sup> + <i>B</i> / <i>D</i><sup>β</sup></div>
+    <p><i>E</i> is the irreducible loss (the inherent unpredictability of text), and the other two terms shrink as parameters <i>N</i> and tokens <i>D</i> grow.</p>
+    <p>A footnote worth knowing: the paper estimated the optimum three ways, and the constants it published for this formula imply far more than 20 tokens per parameter, which disagrees with its other two methods. A 2024 replication by Epoch AI (Besiroglu and colleagues) rebuilt the data, found the published fit was poor, and re-fitted it; their constants agree with the 20-to-1 rule. The plate uses their refit.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Spend a compute budget</b><span>Move the split</span></div><div class="pb" data-plate="scaling"></div>
+    <figcaption class="pn">Uses the Epoch AI refit of the Chinchilla formula (E = 1.82, A = 482.01, B = 2085.43, α = 0.348, β = 0.366) and compute = 6 × N × D. The curve shows loss for every way of spending the same budget.</figcaption></div></figure>
+  <div class="col">
+    <p>In practice, labs now often train far beyond 20 tokens per parameter. Compute-optimal means cheapest to <em>train</em> for a given loss; but a model is trained once and then served billions of times, so a smaller model trained on more data can be the cheaper choice overall. Meta's Llama 3 8B, trained on about 15 trillion tokens, is around 1,900 tokens per parameter.</p>
+    <p>Lower loss doesn't map neatly to any particular skill. Some abilities improve smoothly with scale; others seem to appear suddenly, though researchers argue about how much of that "emergence" comes from how abilities are measured. Since 2024, a second axis has joined the picture: spending more compute at answer time, through reasoning (Module 1, Part 11).</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Training data" data-short="Part 9 · Training data">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Training data</h2>
+    <p>Pretraining data is trillions of tokens of text and code, mostly from the public web, filtered and cleaned so heavily that most of what is collected is thrown away. Quality matters as much as quantity.</p>
+    <p class="orig">Original series: lesson 27, Scaling Laws and the Data Behind LLMs</p></div></div></header>
+  <div class="col">
+    <h3>Where it comes from</h3>
+    <ul>
+      <li><strong>Web crawls</strong>, often starting from Common Crawl, a public archive of billions of web pages.</li>
+      <li><strong>Code</strong> from public repositories, which also seems to help reasoning.</li>
+      <li><strong>Books, papers, encyclopaedias</strong> and other high-quality text.</li>
+      <li><strong>Licensed data</strong> from publishers and platforms.</li>
+      <li><strong>Synthetic data</strong> generated by other models, used increasingly for maths, code and instruction-following.</li>
+    </ul>
+    <h3>What happens to it</h3>
+    <p>Raw web text is mostly boilerplate, spam, duplicates and junk. Pipelines extract the main text, detect the language, remove near-duplicates, strip personal information, filter out toxic and low-quality pages (often using a small classifier trained to spot "textbook-like" text), and decontaminate: remove copies of benchmark questions so evaluations stay honest. The open FineWeb project documents a pipeline like this in detail.</p>
+    <h3>Open questions</h3>
+    <ul>
+      <li><strong>Running out</strong>: high-quality human-written text is finite, and frontier training runs are approaching the amount available. Synthetic data, more epochs over the best data and new sources are the responses.</li>
+      <li><strong>Copyright and consent</strong>: whether training on copyrighted text is fair use is being decided in courts and legislation in several countries (Module 17).</li>
+      <li><strong>Model-written text</strong> increasingly fills the web, so future crawls contain more of it. Training repeatedly on model output without care can narrow a model's range ("model collapse").</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Weights on disk.</strong> How much memory do the weights of an 8B model take in 16-bit? At 4 bits?</p>
+      <details class="sol"><summary>Show the solution</summary><p>8 billion × 2 bytes = 16 GB in 16-bit; 8 billion × 0.5 bytes = 4 GB at 4 bits (plus a little overhead for scaling factors).</p></details></div>
+    <div class="ex"><p><strong>2. Attention cost.</strong> A prompt grows from 8,000 to 32,000 tokens. Roughly how much more attention computation does the prefill need?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Attention scales with the square of length: (32,000 / 8,000)² = 16 times. The feed-forward layers scale linearly (4 times), so the overall slowdown is somewhere between the two.</p></details></div>
+    <div class="ex"><p><strong>3. KV cache.</strong> A model has 32 layers, 8 KV heads of size 128, and uses 16-bit numbers. How big is the cache for one 16,000-token conversation?</p>
+      <details class="sol"><summary>Show the solution</summary><p>2 × 32 × 8 × 128 × 2 bytes = 131,072 bytes = 128 KB per token. × 16,000 tokens ≈ 2.1 GB.</p></details></div>
+    <div class="ex"><p><strong>4. MoE memory.</strong> An MoE model has 400B total and 20B active parameters. Does it run as cheaply as a 20B dense model?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Per token, the arithmetic is similar to a 20B dense model. But all 400B parameters must sit in memory, so it needs as much GPU memory as a 400B dense model, and more machines to serve it.</p></details></div>
+    <div class="ex"><p><strong>5. Training compute.</strong> Estimate the FLOPs to train a 7B model on 2 trillion tokens. How many H100-days is that at 400 TFLOP/s sustained?</p>
+      <details class="sol"><summary>Show the solution</summary><p>6 × 7×10<sup>9</sup> × 2×10<sup>12</sup> = 8.4×10<sup>22</sup> FLOPs. One GPU-day at 4×10<sup>14</sup> FLOP/s is 3.46×10<sup>19</sup> FLOPs, so about 2,400 GPU-days: for example, 256 GPUs for about 10 days.</p></details></div>
+    <div class="ex"><p><strong>6. Chinchilla.</strong> Roughly how many tokens is compute-optimal for a 70B model, and why might a lab train on far more?</p>
+      <details class="sol"><summary>Show the solution</summary><p>About 20 × 70B = 1.4 trillion tokens. Labs often train longer because the model will be served many times: a smaller model trained beyond the compute-optimal point gives similar quality at lower serving cost.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="22">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_is_a_tensor.htm" target="_blank" rel="noopener">What Is a Tensor?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/how_transformers_work.htm" target="_blank" rel="noopener">How Transformers and Attention Work</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/the_kv_cache.htm" target="_blank" rel="noopener">The KV Cache: Why Long Chats Eat Memory</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/types_of_ai_models.htm" target="_blank" rel="noopener">Types of AI Models: Dense, Mixture of Experts, and More</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/data_centers_and_training.htm" target="_blank" rel="noopener">Why Training Takes a Data Center</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/scaling_laws_and_training_data.htm" target="_blank" rel="noopener">Scaling Laws and the Data Behind LLMs</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Ashish Vaswani and colleagues, <em>Attention Is All You Need</em> (2017).</li>
+      <li>Jay Alammar, <em>The Illustrated Transformer</em> (blog post).</li>
+      <li>Jared Kaplan and colleagues, <em>Scaling Laws for Neural Language Models</em> (2020).</li>
+      <li>Jordan Hoffmann and colleagues, <em>Training Compute-Optimal Large Language Models</em> (2022): Chinchilla.</li>
+      <li>Tamay Besiroglu and colleagues, <em>Chinchilla Scaling: A Replication Attempt</em> (Epoch AI, 2024).</li>
+      <li>Joshua Ainslie and colleagues, <em>GQA: Training Generalized Multi-Query Transformer Models</em> (2023).</li>
+      <li>Woosuk Kwon and colleagues, <em>Efficient Memory Management for LLM Serving with PagedAttention</em> (2023): vLLM.</li>
+      <li>Meta, <em>The Llama 3 Herd of Models</em> (2024).</li>
+      <li>Guilherme Penedo and colleagues, <em>The FineWeb Datasets</em> (2024).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 3 done.</h2><p>Mark it finished, then go on to Module 4 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

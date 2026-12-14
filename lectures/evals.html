@@ -1,0 +1,244 @@
+<div class="cover-art" data-plate="cover" aria-label="A grid of test cases turning from failing to passing as a prompt improves"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">"It looked good when I tried it" is how most AI features ship, and why many of them quietly get worse. Evaluation is how you know whether a change helped, whether a model upgrade broke something, and whether users are getting what they need. This module builds the practice from the ground up: reading real failures, building a golden dataset, automating judgement with model graders you've checked against people, guarding every change with regression tests, and learning from live traffic with A/B tests and feedback.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain what an eval is and what makes one useful.</li>
+        <li>Run error analysis on traces and turn it into a list of failure modes.</li>
+        <li>Build and maintain a golden dataset.</li>
+        <li>Use an LLM judge responsibly, measuring its agreement with human labels.</li>
+        <li>Put regression tests in front of every prompt or model change.</li>
+        <li>Measure faithfulness, run an A/B test, and use user feedback without being misled by it.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>What evals are</td><td>Automated, repeatable checks of model behaviour</td></tr>
+        <tr><td>2</td><td>Error analysis on traces</td><td>Read before you measure</td></tr>
+        <tr><td>3</td><td>Golden datasets</td><td>The cases that define "working"</td></tr>
+        <tr><td>4</td><td>Offline and online evals</td><td>Before release, and in production</td></tr>
+        <tr><td>5</td><td>LLM-as-judge</td><td>A model grader, checked against people</td></tr>
+        <tr><td>6</td><td>Regression tests</td><td>Every prompt change runs the suite</td></tr>
+        <tr><td>7</td><td>Faithfulness and groundedness</td><td>Does the answer follow from its sources?</td></tr>
+        <tr><td>8</td><td>A/B testing</td><td>Let real users decide, with statistics</td></tr>
+        <tr><td>9</td><td>User feedback loops</td><td>Signals, not verdicts</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="What evals are" data-short="Part 1 · What evals are">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>What are LLM evals?</h2>
+    <p>An eval is a test for behaviour that isn't fully predictable: a set of inputs, a way to judge each output, and a score you can compare across versions.</p>
+    <p class="orig">Original series: lesson 110, What Are LLM Evals?</p></div></div></header>
+  <div class="col">
+    <p>Ordinary unit tests assume the same input gives the same output, and that "correct" is exact. Neither holds for language models. Evals adapt testing to that: run many cases, judge each output by the most reliable means available, and track the rate of success rather than expecting perfection.</p>
+    <h3>Three ways to judge an output, cheapest first</h3>
+    <ul>
+      <li><strong>Code.</strong> Exact or structural checks: valid JSON, the right category, a number within range, a required citation present, no forbidden phrases. Fast, free, perfectly consistent. Use them wherever they apply.</li>
+      <li><strong>A model.</strong> An LLM judge scores qualities code can't check, such as relevance, tone or faithfulness, against a written rubric (Part 5).</li>
+      <li><strong>People.</strong> Domain experts reviewing outputs. The most trustworthy and most expensive; also the ground truth the other two are calibrated against.</li>
+    </ul>
+    <p>Public benchmarks (Module 5) are evals too, but for someone else's tasks. The evals that matter for your product are built from your own data, and they become one of its most valuable assets: they let you change models, prompts and retrieval with confidence instead of hope.</p>
+    <div class="keyidea">Start small and specific. Twenty real cases with clear pass/fail criteria beat a thousand synthetic cases scored on a vague 1-to-10 scale.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Error analysis on traces" data-short="Part 2 · Error analysis">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Error analysis on real traces</h2>
+    <p>Before deciding what to measure, look at what actually goes wrong. Most teams who skip this measure the wrong things.</p>
+    <p class="orig">Original series: lesson 111, Error Analysis on Real Traces</p></div></div></header>
+  <div class="col">
+    <p>A <strong>trace</strong> is the full record of one interaction: input, retrieved context, tool calls, intermediate steps and final output (Module 16). <strong>Error analysis</strong>, borrowed from qualitative research and popularised for LLM products by practitioners such as Hamel Husain and Shreya Shankar, is a disciplined way of reading them:</p>
+    <ol>
+      <li><strong>Sample</strong> traces from real use, deliberately including complaints, retries and edge cases.</li>
+      <li><strong>Write notes</strong> on each failing trace, in plain words, about the first thing that went wrong ("retrieved last year's policy", "ignored the user's date range"). This is open coding.</li>
+      <li><strong>Group the notes</strong> into failure categories (axial coding) and count them.</li>
+      <li><strong>Fix in order of impact</strong>, and turn each category into an eval that checks for it.</li>
+    </ol>
+    <p>Look at the first failure in each trace: later problems are often consequences of it. A domain expert, not just an engineer, should do or review the reading; they know what "good" means.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · How many traces to read?</b><span>Drag the slider</span></div><div class="pb" data-plate="errors"></div>
+    <figcaption class="pn">Simulated: 400 failing traces from a support assistant, each with one root cause drawn from a fixed (hidden) mix of seven categories. Read a random sample and watch the picture settle.</figcaption></div></figure>
+  <div class="col">
+    <p>The top categories become clear after a few dozen traces; rare ones need more. A common rule of thumb is to keep reading until new traces stop revealing new kinds of failure. Repeat regularly: as you fix the top categories, the next ones become the top.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Golden datasets" data-short="Part 3 · Golden datasets">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Golden datasets</h2>
+    <p>A golden dataset is the set of cases your system must handle well, each with what a good answer looks like. It is the specification you test against.</p>
+    <p class="orig">Original series: lesson 112, Golden Datasets</p></div></div></header>
+  <div class="col">
+    <h3>What goes in</h3>
+    <ul>
+      <li><strong>Real inputs</strong> from logs (with personal data removed), weighted towards what users actually ask.</li>
+      <li><strong>Every failure category</strong> from error analysis, with several cases each.</li>
+      <li><strong>Edge cases and adversarial cases</strong>: ambiguous requests, missing information, out-of-scope questions, prompt injection attempts (Module 16).</li>
+      <li><strong>Cases that must never regress</strong>: the bugs you've already fixed.</li>
+    </ul>
+    <h3>What each case records</h3>
+    <p>The input (including any context, like a user's account state); the expected behaviour, written as checkable criteria rather than one perfect answer ("mentions the 14-day window; does not promise a refund"; "asks which order they mean"); and metadata such as category, difficulty and source. Exact reference answers work for extraction and classification; criteria work better for open-ended output.</p>
+    <h3>Keeping it golden</h3>
+    <ul>
+      <li>Version it alongside the code; review changes to it as carefully as code.</li>
+      <li>Add new cases from production failures continuously; retire cases that no longer reflect the product.</li>
+      <li>Keep a held-out portion you don't look at while tuning prompts, so you notice when you're overfitting to the visible cases.</li>
+      <li>Synthetic cases (generated by a model) help fill gaps, but check them, and don't let them outnumber real ones.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Offline and online evals" data-short="Part 4 · Offline and online">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Offline versus online evals</h2>
+    <p>Offline evals tell you whether a change is safe to ship. Online evals tell you whether what you shipped is working.</p>
+    <p class="orig">Original series: lesson 113, Offline vs. Online Evals</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th></th><th>Offline</th><th>Online</th></tr></thead>
+      <tbody>
+        <tr><td>Runs on</td><td>The golden dataset, before release</td><td>Live or recent production traffic</td></tr>
+        <tr><td>Judged by</td><td>Code checks, LLM judges with references, experts</td><td>Code checks and judges without references, user behaviour, sampled human review</td></tr>
+        <tr><td>Good for</td><td>Comparing versions; catching regressions; gating releases</td><td>Finding new failure modes; drift; real-world quality and impact</td></tr>
+        <tr><td>Weakness</td><td>Only as good as the dataset; users do things you didn't anticipate</td><td>Noisy; no reference answers; harm may reach users before it's caught</td></tr>
+      </tbody>
+    </table>
+    <p>They feed each other: online monitoring finds new failures, which become golden cases, which protect future releases. Online evals typically sample: run cheap code checks on every response and an LLM judge on a percentage, then send flagged and random samples for human review.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="LLM-as-judge" data-short="Part 5 · LLM-as-judge">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>LLM-as-judge, checked against human labels</h2>
+    <p>A model can grade thousands of outputs an hour. Whether its grades mean anything is something you have to measure.</p>
+    <p class="orig">Original series: lesson 114, LLM-as-Judge, Checked Against Human Labels</p></div></div></header>
+  <div class="col">
+    <p>An <strong>LLM judge</strong> is a model prompted to evaluate an output: given the input, the output, perhaps a reference answer and a rubric, return a verdict. A 2023 study by Lianmin Zheng and colleagues found that strong models' judgements agreed with human preferences about as often as humans agreed with each other, and also documented the judges' biases: favouring the first answer shown, favouring longer answers, and favouring outputs from their own model family.</p>
+    <h3>Making a judge trustworthy</h3>
+    <ul>
+      <li><strong>One criterion per judge</strong>, with a binary verdict (pass/fail) and a short reason. "Is every claim supported by the context?" is gradeable; "rate quality 1–10" is not.</li>
+      <li><strong>A precise rubric with examples</strong> of passes and fails, ideally from the experts' labels.</li>
+      <li><strong>Calibrate against people.</strong> Have experts label 100 to 200 outputs. Run the judge on the same outputs and measure agreement separately for passes and fails, since a judge that says "pass" to everything agrees with humans most of the time when most outputs pass.</li>
+      <li><strong>Iterate on the judge</strong> like any other prompt, using a split of the labelled set, and keep another split for the final check.</li>
+      <li><strong>Re-check</strong> when you change the judge's model or the product changes.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Is the judge any good?</b><span>Drag the sliders</span></div><div class="pb" data-plate="judge"></div>
+    <figcaption class="pn">200 outputs labelled by experts, graded by a simulated judge with the given true-positive and true-negative rates. Cohen's kappa measures agreement beyond chance; the corrected pass rate adjusts the judge's raw rate for its known error rates.</figcaption></div></figure>
+  <div class="col">
+    <p>Notice what happens when the judge is lenient: raw agreement stays high, but the pass rate it reports is inflated. Once you know a judge's error rates from human labels, you can correct for them, which is why the calibration set is worth its cost.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Regression tests" data-short="Part 6 · Regression tests">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Regression tests on every prompt change</h2>
+    <p>A one-word change to a prompt can fix the case you're looking at and break three you aren't.</p>
+    <p class="orig">Original series: lesson 115, Regression Tests on Every Prompt Change</p></div></div></header>
+  <div class="col">
+    <p>Prompts are code (Module 13). Changing one without running the evaluation suite is like merging code without running the tests, except that the failures are harder to predict, because a prompt's effect is spread across every input. The same goes for changing the model, the retrieval settings or the tools.</p>
+    <ul>
+      <li><strong>Run the suite in CI</strong> on every change to prompts, model ids, tools or retrieval, and show the diff: which cases newly pass, which newly fail.</li>
+      <li><strong>Gate on regressions</strong>, not just the total score. A change that fixes five cases and breaks one critical case should not ship silently.</li>
+      <li><strong>Account for randomness.</strong> Run flaky cases several times, use low temperature for tests, and treat small score changes with suspicion.</li>
+      <li><strong>Keep it fast</strong>: a quick subset on every commit, the full suite before release.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Four versions of a router</b><span>Pick a version</span></div><div class="pb" data-plate="regress"></div>
+    <figcaption class="pn">To make the test genuinely runnable in your browser, the "prompt" here is a set of keyword routing rules for support tickets. Each version is a change someone made to fix one complaint. The golden set runs against each one for real.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Faithfulness and groundedness" data-short="Part 7 · Faithfulness">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Faithfulness and groundedness</h2>
+    <p>For retrieval systems, one question matters more than most: does the answer actually follow from the documents it was given?</p>
+    <p class="orig">Original series: lesson 116, Faithfulness and Groundedness</p></div></div></header>
+  <div class="col">
+    <p>An answer is <strong>faithful</strong> (or grounded) to its context if every claim it makes is supported by that context. It can be faithful and still wrong (the documents were outdated) or unfaithful and accidentally right (the model knew the answer from training). Separating the two tells you where to fix: retrieval, or generation.</p>
+    <h3>How it's measured</h3>
+    <ol>
+      <li>Split the answer into individual claims (a model does this well).</li>
+      <li>For each claim, decide whether the retrieved context supports it, using an LLM judge or a natural-language-inference model.</li>
+      <li>Faithfulness is the share of supported claims.</li>
+    </ol>
+    <p>Module 8's citation checker was a crude, word-overlap version of step 2. Frameworks such as RAGAS package the model-based version along with related measures: answer relevance (does it address the question?), context precision and recall (Module 8).</p>
+    <p>Track faithfulness offline on the golden set and online on a sample of traffic. A drop usually points to a prompt change that encouraged the model to "be more helpful", or a retrieval change that returned less relevant context.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="A/B testing" data-short="Part 8 · A/B testing">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>A/B testing</h2>
+    <p>Offline evals measure what you thought to measure. An A/B test measures what users actually do.</p>
+    <p class="orig">Original series: lesson 117, A/B Testing</p></div></div></header>
+  <div class="col">
+    <p>Randomly split users between the current version (A) and the new one (B), and compare a metric that reflects real value: tasks completed, answers accepted, tickets resolved without a human, retention. Randomisation means any difference beyond chance is caused by the change.</p>
+    <p>The hard part is "beyond chance". Small differences need large samples, and looking at the result every day and stopping when it looks good (peeking) inflates false positives. Decide the metric, the minimum difference worth detecting and the sample size before starting.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · Is B really better?</b><span>Drag the sliders</span></div><div class="pb" data-plate="ab"></div>
+    <figcaption class="pn">A simulated test of an answer-acceptance rate. The test statistic is a standard two-proportion z-test; power is the chance the test detects the true difference at this sample size.</figcaption></div></figure>
+  <div class="col">
+    <p>For LLM features, watch guardrail metrics alongside the main one: cost per session, latency, complaint rate, and safety flags. A version that lifts acceptance by 2% while doubling cost may not be a win.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="User feedback loops" data-short="Part 9 · Feedback">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>User feedback loops</h2>
+    <p>Thumbs up and down are the most visible feedback and the least reliable. Behaviour tells you more.</p>
+    <p class="orig">Original series: lesson 118, User Feedback Loops</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Explicit feedback</strong> (ratings, thumbs, written comments) comes from a small, unrepresentative minority, usually the delighted and the furious. Useful for finding failures, misleading as a quality metric.</li>
+      <li><strong>Implicit feedback</strong> is behaviour: copying the answer, accepting a code suggestion, editing a draft (and how much), rephrasing the same question, abandoning, escalating to a human. Available for every interaction, and often a better signal.</li>
+      <li><strong>Edits are gold.</strong> When a user corrects an output, you get a labelled example of what was wrong and what right looks like (Module 12).</li>
+    </ul>
+    <h3>Closing the loop</h3>
+    <p>Feedback is only useful if it changes something. A working loop routes negative signals to trace review (Part 2), turns confirmed failures into golden cases (Part 3), fixes them, verifies with regression tests (Part 6), and ships with an A/B test (Part 8). Tell users when their feedback led to a fix; it is the best way to get more of it.</p>
+    <div class="keyidea">Evals are not a phase. They are a loop that runs for as long as the product does.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Which check?</strong> For each, code, judge or human: (a) the reply is valid JSON with a <code>category</code> field; (b) the tone is appropriate for an upset customer; (c) the medical advice is correct.</p>
+      <details class="sol"><summary>Show the solution</summary><p>(a) Code. (b) An LLM judge with a rubric and examples, calibrated against human labels. (c) A qualified human expert, at least for calibration and high-risk cases.</p></details></div>
+    <div class="ex"><p><strong>2. Where to start.</strong> You have a month of logs and no evals. What do you do first?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Error analysis: sample 50 to 100 traces (including complaints), note the first failure in each, group and count them. Then write evals for the top categories and seed a golden set from those traces.</p></details></div>
+    <div class="ex"><p><strong>3. Judge check.</strong> Your judge agrees with experts on 92% of outputs. Experts fail 10% of outputs. Is the judge good?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Not necessarily: a judge that passes everything would agree 90% of the time. Check how many of the experts' fails the judge also fails (its true-negative rate), and look at kappa.</p></details></div>
+    <div class="ex"><p><strong>4. Regression.</strong> A prompt change raises the suite score from 86% to 89%. Ship?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Look at the diff first: which cases newly fail? If any are critical or were previously fixed bugs, investigate. Also check whether three points is beyond run-to-run noise by rerunning.</p></details></div>
+    <div class="ex"><p><strong>5. A/B.</strong> After two days, B's acceptance rate is 3 points higher with p = 0.04. The plan was two weeks. Stop now?</p>
+      <details class="sol"><summary>Show the solution</summary><p>No. Stopping early when results look good inflates false positives, and two days may not represent a full weekly cycle. Run to the planned sample size, or use a sequential testing method designed for early stopping.</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="110">
+      <li><a href="https://www.kirupa.com/ai_fundamentals/what_are_llm_evals.htm" target="_blank" rel="noopener">What Are LLM Evals?</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/error_analysis_on_traces.htm" target="_blank" rel="noopener">Error Analysis on Real Traces</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/golden_datasets.htm" target="_blank" rel="noopener">Golden Datasets</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/offline_vs_online_evals.htm" target="_blank" rel="noopener">Offline vs. Online Evals</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/llm_as_judge.htm" target="_blank" rel="noopener">LLM-as-Judge, Checked Against Human Labels</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/prompt_regression_tests.htm" target="_blank" rel="noopener">Regression Tests on Every Prompt Change</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/faithfulness_and_groundedness.htm" target="_blank" rel="noopener">Faithfulness and Groundedness</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/ab_testing.htm" target="_blank" rel="noopener">A/B Testing</a></li>
+      <li><a href="https://www.kirupa.com/ai_fundamentals/user_feedback_loops.htm" target="_blank" rel="noopener">User Feedback Loops</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>Hamel Husain and Shreya Shankar's writing and course material on AI evals and error analysis.</li>
+      <li>Lianmin Zheng and colleagues, <em>Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</em> (2023).</li>
+      <li>Shreya Shankar and colleagues, <em>Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences</em> (2024).</li>
+      <li>Shahul Es and colleagues, <em>RAGAS</em> (2023).</li>
+      <li>Ron Kohavi, Diane Tang and Ya Xu, <em>Trustworthy Online Controlled Experiments</em> (2020).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Module 15 done.</h2><p>Mark it finished, then go on to Module 16 from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-fundamentals">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>

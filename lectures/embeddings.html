@@ -1,0 +1,332 @@
+<div class="cover-art" data-plate="cover" aria-label="Products drifting from random positions into clusters as an embedding trains"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Lecture overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">An embedding is a short list of numbers learned so that things that behave alike end up close together. What "alike" means is your decision: the training objective sets it. That one idea runs through search, recommendations, ads and RAG, and through most ML system design interviews.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">The running example</h3>
+      <p>An online store wants to suggest items at checkout, an upsell. A shopper's cart holds a toothbrush and some floss; we want to recommend a few things that go with what's already there. To do that, a model must reason about products and shoppers. The first question is the most basic one: how do we represent them so a model can work with them at all?</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Explain why one-hot IDs fail on sparse data, and what dense embeddings buy you.</li>
+        <li>Train item embeddings with matrix factorization and explain why it is a good baseline.</li>
+        <li>Choose a training objective that matches the product: complements, substitutes or look-alikes.</li>
+        <li>Describe a two-tower model, its training data, in-batch negatives and the InfoNCE loss.</li>
+        <li>Explain hard negatives, triplet loss and self-supervised positives.</li>
+        <li>Decide when a graph embedding is worth it, and why GraphSAGE handles new items.</li>
+        <li>Pick, fine-tune or adapt a pretrained encoder, including with LoRA.</li>
+        <li>Evaluate embeddings, and handle dimensions, versioning, freshness and cold start in production.</li>
+      </ul>
+      <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">The examples use a small synthetic store: 12 products and 60 carts, generated for this lecture. Every number about it comes from code that was run, and four of the seven plates train or search live in your browser.</p>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>One-hot IDs</td><td>A weight per product learns nothing shared</td></tr>
+        <tr><td>2</td><td>Embeddings</td><td>Dense vectors where behaving alike means close</td></tr>
+        <tr><td>3</td><td>Matrix factorization</td><td>Squeeze carts × products through 64 numbers</td></tr>
+        <tr><td>4</td><td>The objective is the design</td><td>Bought together and described alike are different spaces</td></tr>
+        <tr><td>5</td><td>Two-tower models</td><td>Compute vectors from features; train with InfoNCE</td></tr>
+        <tr><td>6</td><td>Negatives and other losses</td><td>Hard negatives, triplet loss, augmentations</td></tr>
+        <tr><td>7</td><td>Graph embeddings</td><td>Random walks, GraphSAGE, and when not to</td></tr>
+        <tr><td>8</td><td>Pretrained encoders</td><td>Borrow, fine-tune or adapt with LoRA</td></tr>
+        <tr><td>9</td><td>Using and evaluating</td><td>Features, clusters, retrieval; recall@k and ablations</td></tr>
+        <tr><td>10</td><td>Production</td><td>Dimensions, versions, freshness, cold start</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="One-hot IDs and their limits" data-short="Part 1 · One-hot IDs">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>One-hot IDs and their limits</h2>
+    <p>The classic representation gives every product its own slot in a very long vector: a one in its slot, zeros everywhere else. A model then learns one weight per product.</p></div></div></header>
+  <div class="col">
+    <p>With a million products, each product is a million-long vector with a single 1. Feed it to a logistic regression that predicts "will this shopper add this product?" and the model learns one weight per product. For years this was a reasonable choice. Large ad systems ran on enormous sparse logistic regressions, learned online, because they're simple, fast and easy to debug. With huge amounts of data for every product, a separate weight for each is learnable.</p>
+    <p>Three problems show up as soon as data is uneven:</p>
+    <ul>
+      <li><strong>Sparsity</strong>: most products have little data, and performance on that long tail drives results.</li>
+      <li><strong>No sharing</strong>: a toothbrush and an electric toothbrush are two unrelated slots. Whatever the model learns about one teaches it nothing about the other.</li>
+      <li><strong>No new items</strong>: a product listed this morning has no slot at all until you rebuild the vocabulary and retrain.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · One-hot vs dense</b><span>Grow the catalogue</span></div><div class="pb" data-plate="onehot"></div>
+    <figcaption class="pn">Two products as one-hot vectors are always at right angles, so their similarity is exactly 0, however related they are. Dense vectors can express "related" with a single dot product. The dense values shown are from the matrix factorization in Part 3.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Embeddings" data-short="Part 2 · Embeddings">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Embeddings</h2>
+    <p>An embedding gives each product a short, dense list of numbers, say 64, learned so that products that behave alike end up close together. Close usually means a high dot product or cosine similarity.</p></div></div></header>
+  <div class="col">
+    <p>Now what the model learns about one toothbrush carries over to its neighbours. That buys two things:</p>
+    <ul>
+      <li><strong>Easy lookups</strong>: to find products related to the toothbrush, search for the nearest vectors. Vector indexes make that fast across millions or billions of items (see AI 1, Part 7).</li>
+      <li><strong>Better inputs for other models</strong>: a ranking model that receives the toothbrush's 64 numbers gets everything learned about it, instead of one opaque ID. That's transfer learning in miniature.</li>
+    </ul>
+    <p>But an embedding has no meaning of its own. Which products end up close depends entirely on how you trained it, and choosing that is the ML engineer's most important decision. For a checkout upsell, a good first guess is: two products belong together when they're often bought together. A toothbrush should sit near toothpaste and floss. Another toothbrush is a poor suggestion; the shopper already has one.</p>
+    <h3>The upsell feature</h3>
+    <ol>
+      <li>The shopper's cart is turned into a vector.</li>
+      <li>Look up the nearest product vectors in an index.</li>
+      <li>Drop anything already in the cart or overlapping with it.</li>
+      <li>Show the top few, usually after a heavier ranking model re-orders them.</li>
+    </ol>
+    <p>In an ML engineering interview, this serving infrastructure is context rather than the core focus, though it shapes your modelling choices. In ML infrastructure and AI engineering interviews, it's a major part of the conversation. Either way, the interesting question comes first: how do you train the vectors?</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Matrix factorization" data-short="Part 3 · Matrix factorization">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Matrix factorization</h2>
+    <p>Put past orders in a matrix, carts down the side and products across the top. Find two thin matrices whose product reproduces it. The product rows are your embeddings.</p></div></div></header>
+  <div class="col">
+    <h3>The intuition: pulls and pushes</h3>
+    <p>Start with every product at a random point. Every cart holding a toothbrush and toothpaste nudges those two together. Carts with coffee beans and a grinder pull those together. Pairs that never share a cart drift apart. Matrix factorization makes those nudges precise.</p>
+    <h3>The setup</h3>
+    <ul>
+      <li><strong>R</strong>: carts × products, with a 1 where the cart held the product. Most cells are empty: each cart holds a tiny part of the catalogue. In our store, 25% of cells are filled; in a real store, far fewer.</li>
+      <li><strong>U</strong>: one row of <i>k</i> numbers per cart. <strong>V</strong>: one row of <i>k</i> numbers per product.</li>
+      <li>Predict each cell as the dot product of a cart row and a product row: R ≈ U V<sup>T</sup>.</li>
+    </ul>
+    <div class="formula">loss = Σ<sub><i>c</i>,<i>p</i></sub> <i>w</i><sub><i>cp</i></sub> (R<sub><i>cp</i></sub> − <i>u</i><sub><i>c</i></sub> · <i>v</i><sub><i>p</i></sub>)<sup>2</sup> + λ (‖U‖<sup>2</sup> + ‖V‖<sup>2</sup>)</div>
+    <p>Filled cells should predict high: that's the pull. Empty cells should predict near zero: that's the push. Empty cells get a smaller weight (0.15 in our run), because not buying something is only weak evidence; the shopper may simply not have found it. With only <i>k</i> numbers per row, the factorization can't memorise every order; it must find the shared patterns. It's a clean example of learning as compression (SD 1, Part 10).</p>
+    <h3>Training</h3>
+    <p><strong>Alternating least squares (ALS)</strong> holds V fixed and solves for U exactly, then holds U fixed and solves for V, back and forth. Stochastic gradient descent works too. On our 60 carts with <i>k</i> = 8, the weighted loss fell from 2.47 after the first round to 1.22 after twelve. The product rows then organised themselves:</p>
+    <table>
+      <thead><tr><th>Product</th><th>Nearest products by cosine (trained on carts)</th></tr></thead>
+      <tbody>
+        <tr><td>Toothbrush</td><td>Toothpaste 0.52, mouthwash 0.24, dental floss 0.18</td></tr>
+        <tr><td>Electric toothbrush</td><td>Toothpaste 0.52, dental floss 0.24, mouthwash 0.13</td></tr>
+        <tr><td>Coffee beans</td><td>Coffee filters 0.66, coffee grinder 0.38, coffee mug 0.21</td></tr>
+        <tr><td>Yoga mat</td><td>Water bottle 0.96, resistance bands 0.73</td></tr>
+      </tbody>
+    </table>
+    <p>Nobody told the model what any product is. It learned that oral care, coffee and fitness are separate neighbourhoods purely from which things share carts.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Train a matrix factorization</b><span>Press train and watch the space organise</span></div><div class="pb" data-plate="mf"></div>
+    <figcaption class="pn">The same 60 synthetic carts, factorised live in your browser with <i>k</i> = 2 so the product vectors can be drawn directly. Left: the purchase matrix and its reconstruction. Right: each product's 2D vector.</figcaption></div></figure>
+  <div class="col">
+    <h3>Why it's still worth mentioning</h3>
+    <p>Matrix factorization is cheap, well understood and still widely deployed, though deep learning has largely taken over. In an interview, proposing it as a baseline shows you don't reach for the fanciest tool first, and gives you a yardstick: is the extra complexity of a neural model actually paying for itself?</p>
+    <p>Its limit is that it's a lookup table: one row per product and one per past cart. A cart created ten minutes ago, after training, has no row. You can average its products' vectors, but that blurs which combination it holds. A product listed this morning has no row at all. To handle those, we need to <em>compute</em> vectors from features instead of looking them up.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="The objective is the design" data-short="Part 4 · The objective">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>The objective is the design</h2>
+    <p>The data and loss you train on dictate how the space organises. Trained on carts, close means bought together. Trained on product descriptions, close means described alike. Those are different products.</p></div></div></header>
+  <div class="col">
+    <p>Our run shows it directly. Embed the same twelve product names with averaged GloVe word vectors, close to "an off-the-shelf language embedding of the description", and compare with the cart-trained vectors:</p>
+    <table>
+      <thead><tr><th>Pair</th><th class="num">Trained on carts</th><th class="num">From product names</th></tr></thead>
+      <tbody>
+        <tr><td>Toothbrush, electric toothbrush</td><td class="num">−0.45</td><td class="num"><strong>0.72</strong></td></tr>
+        <tr><td>Toothbrush, toothpaste</td><td class="num"><strong>0.52</strong></td><td class="num">0.60</td></tr>
+        <tr><td>Toothbrush's nearest neighbour</td><td class="num">Toothpaste</td><td class="num">Electric toothbrush</td></tr>
+      </tbody>
+    </table>
+    <p>The two toothbrushes never share a cart, because they're substitutes, so the cart-trained space pushes them apart. The text space puts them nearest of all. That's exactly right for search ("show me toothbrushes") and exactly wrong for a checkout upsell.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Same products, two spaces</b><span>Pick a product</span></div><div class="pb" data-plate="objective"></div>
+    <figcaption class="pn">Nearest neighbours of one product in the cart-trained space and in the name-based space, with cosine similarities from the run above.</figcaption></div></figure>
+  <div class="col">
+    <p>Even within shopping, the objective is a choice. "Same cart" is one signal; "bought within a week of each other" is another. Someone who buys a grinder often comes back for filters. Fold that into the upsell embedding to suggest filters at the first purchase? Or keep it separate and use it for a follow-up email? Discussing choices like this is what shows an interviewer you understand the design, not just the model.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p5" data-ch data-num="5" data-title="Two-tower models" data-short="Part 5 · Two-tower models">
+  <header class="opener"><div class="in"><span class="pt">5</span><div><h2>Two-tower models</h2>
+    <p>Instead of a lookup table, each side gets a neural network, a tower, that turns features into a vector. A cart never seen before, or a product listed this morning, still gets an embedding.</p></div></div></header>
+  <div class="col">
+    <ul>
+      <li><strong>Query tower</strong>: reads the cart (the products in it, perhaps the shopper's recent history) and outputs 64 numbers.</li>
+      <li><strong>Item tower</strong>: reads a candidate product's features (title, category, brand, price) and outputs 64 numbers.</li>
+    </ul>
+    <p>The towers can be as simple as a stack of fully connected layers (an MLP) or as deep as a transformer reading the title. What makes it work is the shared space: the loss only ever sees the dot product of the two outputs, so that dot product becomes a meaningful score, "how likely is this product to complete this cart?", and dimension 7 means the same thing on both sides.</p>
+    <h3>Training data</h3>
+    <p>Take completed orders and hold one item out of each. The rest of the cart is the query; the held-out item is the positive. The loss pulls true pairs together and pushes other pairings apart.</p>
+    <h3>In-batch negatives and InfoNCE</h3>
+    <p>Take a batch of <i>B</i> held-out pairs: Anna's cart (toothbrush, floss) goes with toothpaste; Ben's (coffee beans, filters) with a grinder; and so on. Run every cart through the query tower, every positive through the item tower, and score every cart against every product: a <i>B</i> × <i>B</i> matrix. The diagonal holds the real pairs. Everything off the diagonal is free: other carts' products, treated as negatives. These are <strong>in-batch negatives</strong>.</p>
+    <div class="formula">ℒ = − (1/<i>B</i>) Σ<sub><i>i</i></sub> log [ exp(<i>q</i><sub><i>i</i></sub> · <i>p</i><sub><i>i</i></sub> / τ) / Σ<sub><i>j</i></sub> exp(<i>q</i><sub><i>i</i></sub> · <i>p</i><sub><i>j</i></sub> / τ) ]</div>
+    <p>Read each row as a classification problem: given Anna's cart, which of these <i>B</i> products completed it? Softmax across the row; the loss is the negative log probability of the right answer, ordinary cross-entropy with the correct class on the diagonal. τ is a temperature that sharpens or softens the softmax. This is <strong>InfoNCE</strong>, introduced by van den Oord and colleagues in 2018 and used by most teams for this job. Its gradient pulls Anna's cart toward toothpaste and pushes it away from each negative in proportion to the probability the model gave that negative. Every row does this at once, and a bigger batch means more negatives for free.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 4 · InfoNCE on one batch</b><span>Take gradient steps, add a hard negative</span></div><div class="pb" data-plate="infonce"></div>
+    <figcaption class="pn">Four carts and four held-out products with 2D vectors, trained with the exact InfoNCE gradient in your browser. The bars show how much gradient each negative contributes to Anna's row.</figcaption></div></figure>
+  <div class="col">
+    <h3>The answer interviewers want</h3>
+    <div class="keyidea">"I'd train a two-tower model on completed orders. For each order, hold out one item: the rest of the cart is the query and the held-out item is the positive. Other items in the batch serve as negatives, and every few thousand steps I'd mix in mined hard negatives. I'd split by time, evaluating on orders placed after the training window."</div>
+    <p>Don't memorise it as a script. The pieces that matter: exactly what a positive pair is, where the negatives come from, and how you keep the evaluation honest. A random split leaks the future into training; a time split doesn't.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p6" data-ch data-num="6" data-title="Hard negatives and other losses" data-short="Part 6 · Negatives and losses">
+  <header class="opener"><div class="in"><span class="pt">6</span><div><h2>Hard negatives and other losses</h2>
+    <p>Random negatives get easy fast, and easy negatives teach nothing. Quality comes from hard negatives: items the model currently thinks fit, but that weren't chosen.</p></div></div></header>
+  <div class="col">
+    <p>After a little training, toothpaste and a yoga mat are impossible to confuse. The model gives the mat almost zero probability, so it contributes almost zero gradient. Training loss flattens out, and yet the embeddings evaluate badly, because the model never had to learn fine distinctions.</p>
+    <p><strong>Hard negatives</strong> fix that: say the model ranks a whitening toothpaste highly for Anna's cart, but she passed on it. That negative sits right next to the positive, and separating them produces large, useful gradients. Finding them is its own problem, because "hard" depends on the current model, which changes every step. The common compromise: every few thousand steps, freeze a snapshot, embed the whole catalogue, search it for each query's top non-positives, and mix those into the next batches until the next refresh. In between, in-batch negatives carry most of the load.</p>
+    <p>One caution from practice: the very hardest negatives are sometimes real matches that nobody happened to buy. Teams often skip the top few results or down-weight them, because the data is noisy.</p>
+    <h3>Triplet loss</h3>
+    <p>Triplet loss (popularised by Google's FaceNet in 2015) looks at three things: an anchor (Anna's cart), a positive (toothpaste) and a negative (a yoga mat). It asks the positive to be closer than the negative by at least a margin <i>m</i>:</p>
+    <div class="formula">ℒ = max(0, <i>d</i>(<i>a</i>, <i>p</i>) − <i>d</i>(<i>a</i>, <i>n</i>) + <i>m</i>)</div>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 5 · Triplet loss and its margin</b><span>Drag the points</span></div><div class="pb" data-plate="triplet"></div>
+    <figcaption class="pn">Drag the positive and the negative. Once the positive is closer than the negative by more than the margin, the loss and its gradient are exactly zero: the triplet stops consuming training effort.</figcaption></div></figure>
+  <div class="col">
+    <p>In practice InfoNCE tends to win when batches are large, because every other item becomes a free negative. Triplet loss is still common and intuitive.</p>
+    <h3>Positives you make yourself</h3>
+    <p>Positives don't have to come from logs. For product photos, crop an image slightly, recompress it, shift its colours, and treat each version as a positive for the original. The model learns to ignore crops, compression artefacts and lighting, so a shopper's blurry screenshot lands next to the catalogue photo. That's the core of reverse image search. When both sides of the pair are the same kind of thing, teams often use one shared encoder for both, a <strong>Siamese</strong> setup.</p>
+    <h3>Collapse</h3>
+    <p>With negatives that are too weak, training can satisfy the positives by pulling everything toward one point. Every product ends up close to every other; similarities bunch up near 1; retrieval becomes noise. A histogram of pairwise similarities on held-out data catches this in seconds.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p7" data-ch data-num="7" data-title="Graph embeddings" data-short="Part 7 · Graph embeddings">
+  <header class="opener"><div class="in"><span class="pt">7</span><div><h2>Graph embeddings</h2>
+    <p>Some data is most naturally a graph: products belong to brands and categories, shoppers buy products, influencers promote them. Those links can carry signal carts miss, but only use a graph model when you can say why the structure matters.</p></div></div></header>
+  <div class="col">
+    <h3>Random walks: DeepWalk and node2vec</h3>
+    <p>word2vec (2013) slides a window along sentences and trains each word's vector to predict its neighbours. It's not trying to learn meaning, but words used in similar contexts end up close. DeepWalk (2014) and node2vec (2016) make "sentences" from a graph with random walks: product → brand → another product → an influencer who promoted it. Then they train the same objective: nodes inside the window are positives, random nodes are negatives. The effect is to arrange the graph so its edges are short. It's simple, cheap and works well on stable graphs, but it learns one vector per node, a lookup table again. A product listed tomorrow has no vector until you retrain.</p>
+    <h3>Inductive models: GraphSAGE</h3>
+    <p>GraphSAGE (2017) and modern graph neural networks learn a function instead: gather the neighbours' vectors, aggregate them, combine with the node's own features (title, price), and pass the result through a learned layer, usually for two or three hops. Because the node's own features go in, a new product with just a couple of links, its brand and category, gets an embedding the day it's listed, with no retraining.</p>
+    <h3>Three answers, weak to strong</h3>
+    <table>
+      <thead><tr><th>Answer</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"I can create some embeddings from these nodes."</td><td>Weak: no method, no reason</td></tr>
+        <tr><td>"There's interesting graph data, so I'd use node2vec."</td><td>Better: a method, but a lookup table for a catalogue that changes daily</td></tr>
+        <tr><td>"Our catalogue grows every day, so I'd use an inductive model like GraphSAGE over products, brands and categories, and feed its embedding into the two-tower item tower as one more feature."</td><td>Strong: a reason for the graph, a method that handles new items, and how it connects downstream</td></tr>
+      </tbody>
+    </table>
+    <h3>A caution</h3>
+    <p>Interesting-looking graphs often help less in production than expected. Friend-of-a-friend signals are usually weak, and deep graph models frequently lose to something as simple as averaging or max-pooling a node's neighbours' embeddings. Almost anything can be drawn as a graph; a strong interviewer will ask why the structure matters for this problem. "I see a graph, so I'll build a graph embedding" isn't a reason.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p8" data-ch data-num="8" data-title="Pretrained encoders" data-short="Part 8 · Pretrained encoders">
+  <header class="opener"><div class="in"><span class="pt">8</span><div><h2>Pretrained encoders</h2>
+    <p>The item tower must read titles, descriptions and reviews. Don't train a language model from scratch for that: start from someone else's encoder, then fine-tune or adapt it on your data.</p></div></div></header>
+  <div class="col">
+    <p>The data a model needs grows with its parameter count, and one store's catalogue text is far too small. It won't even teach that two common words are related, since they may appear only a few times. And no ML team has spare hardware to pre-train on Wikipedia again.</p>
+    <table>
+      <thead><tr><th>Encoder family</th><th>Size</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Small sentence transformers (e.g. all-MiniLM-L6)</td><td>About 22 million parameters</td><td>Runs on a CPU; good for per-request query embedding</td></tr>
+        <tr><td>CLIP image and text models</td><td>Hundreds of millions</td><td>Images and text in one shared space</td></tr>
+        <tr><td>LLM-based embedding models</td><td>Under 1 billion to several billion</td><td>Best quality on benchmarks; some handle images too</td></tr>
+      </tbody>
+    </table>
+    <p>Encoder size is a real design decision. A bigger encoder usually gives better vectors, but you pay every time you embed. Catalogue products are embedded once in a batch job, so a big model is affordable there. A query embedded on every request is different: latency and total compute push it toward something smaller.</p>
+    <h3>Fine-tuning and LoRA</h3>
+    <p>Fine-tune on your own data with the same contrastive setup: carts and the products that completed them, trained with InfoNCE. Often you freeze most pretrained layers and train only the top few, so a modest dataset doesn't make the model forget what it knew (catastrophic forgetting).</p>
+    <p><strong>LoRA</strong> (low-rank adaptation, 2021) freezes all the original weights and adds, beside selected weight matrices, a pair of small low-rank matrices whose product is added to the frozen layer's output. Only those train, often well under 1% of the parameters, with close to full fine-tuning quality and far less memory. Because the base model never changes, you can keep dozens of adapters, one per use case, on a single shared model.</p>
+    <h3>Hosted embedding APIs</h3>
+    <p>APIs from OpenAI, Cohere and others are great for prototypes and smaller systems. At large scale, most teams host their own model: for cost, to fine-tune on their data, and so the model can't be retired out from under millions of stored vectors (Part 10).</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p9" data-ch data-num="9" data-title="Using and evaluating embeddings" data-short="Part 9 · Use and evaluate">
+  <header class="opener"><div class="in"><span class="pt">9</span><div><h2>Using and evaluating embeddings</h2>
+    <p>Embeddings get used in three ways: as features for other models, for clustering, and for retrieval. Evaluate each where it's used.</p></div></div></header>
+  <div class="col">
+    <h3>Three uses</h3>
+    <ul>
+      <li><strong>Features</strong>: a compact input in place of one-hot IDs, transferring what one task learned to another. Co-purchase embeddings can help a model spot substitutes, precisely because shoppers don't put two substitutes in one cart: that model uses what the embedding <em>pushed apart</em>. At larger companies, teams share item embeddings, computed once and cached, reused by search, upsell, ads and moderation. In an interview you can say "I'll assume there's a good company-wide item embedding and use it as a feature," and add a LoRA adapter if one use case needs more.</li>
+      <li><strong>Clustering</strong>: shopper segments, topic discovery, near-duplicate detection (pairs within a distance threshold). With good embeddings, plain k-means usually does the job.</li>
+      <li><strong>Retrieval</strong>: embed candidates offline and index them; embed the query online and pull nearest neighbours. The index is there for recall: can we find the right items at all? A heavier ranker then orders the shortlist. Text search usually runs hybrid, combining embedding and keyword matches (AI 1, Part 6), and that can run natively in Postgres with pgvector and full-text search. RAG is retrieval for a language model; one variant, HyDE, has a model write a hypothetical answer and searches with its embedding instead of the question's.</li>
+    </ul>
+    <h3>Evaluation</h3>
+    <table>
+      <thead><tr><th>Check</th><th>What it tells you</th></tr></thead>
+      <tbody>
+        <tr><td>Similarity histogram on held-out pairs</td><td>Catches collapse: everything near 1</td></tr>
+        <tr><td>Benchmarks such as MTEB, analogy tests</td><td>General quality of a text encoder; weak evidence for your specific task</td></tr>
+        <tr><td>Recall@k on held-out orders</td><td>For retrieval: of the products shoppers actually added, how many appear in the top <i>k</i>?</td></tr>
+        <tr><td>Ablation</td><td>For features: train the downstream model with and without the embedding, compare on the same held-out data</td></tr>
+        <tr><td>Online A/B test</td><td>Did upsell conversion actually go up?</td></tr>
+      </tbody>
+    </table>
+    <p>For RAG, measure retrieval recall separately from final answer quality. With several steps in the chain, you need to know whether a bad answer came from missing documents or from the prompt and model; otherwise you'll tune the wrong step.</p>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p10" data-ch data-num="10" data-title="Embeddings in production" data-short="Part 10 · Production">
+  <header class="opener"><div class="in"><span class="pt">10</span><div><h2>Embeddings in production</h2>
+    <p>Serving decisions feed back into modelling: how many dimensions, how to retrain without breaking the index, how fresh vectors must be, and what to do for an item with no history.</p></div></div></header>
+  <div class="col">
+    <h3>How many dimensions</h3>
+    <table>
+      <thead><tr><th>Dimensions</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td>64 to 128</td><td>High-traffic recommendation retrieval, where serving cost dominates</td></tr>
+        <tr><td>256 to 512</td><td>A sensible default</td></tr>
+        <tr><td>1,000 and up</td><td>LLM-based and CLIP encoders, where quality matters more than cost</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Matryoshka embeddings</strong> (2022) train one vector so its first 64 dimensions, first 128 and so on each work as an embedding on their own: compute the loss on several prefixes and add them, which pushes the most important information to the front. Then use a short prefix for fast, cheap first-pass retrieval and the full vector to re-rank the shortlist.</p>
+    <h3>Versioning: vectors from different models don't mix</h3>
+    <p>Every vector in the index came from one version of the item tower. Retrain, and the new query tower produces vectors in a new space: its dimension 7 isn't the old dimension 7. Querying a version 2 vector against a version 1 index still returns results; they're just meaningless, and the only symptom is that metrics quietly fall. Re-embed the catalogue with each new model, and keep the version alongside every stored vector. The same risk applies to hosted models: when a provider retires an embedding model, as OpenAI did with its first-generation embedding models in January 2024, every stored vector from it must be re-embedded with the replacement.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 6 · Query the wrong version</b><span>Mix model versions</span></div><div class="pb" data-plate="versions"></div>
+    <figcaption class="pn">500 synthetic items in 64 dimensions. Version 2 represents the same items in a different learned space, simulated as a random rotation plus noise. Recall@10 measures how often a query's true neighbours are found.</figcaption></div></figure>
+  <div class="col">
+    <h3>Freshness</h3>
+    <p>Products change titles; tastes drift. Most systems run a scheduled batch job to re-embed everything plus an event-driven path for important changes. In some domains even nightly is too slow: short-form video, news and fraud shift in minutes. The most aggressive pattern serves embedding tables from a parameter server and updates them online as interactions arrive, while dense layers change more slowly. ByteDance's Monolith paper (2022) is the best-known example.</p>
+    <h3>Cold start</h3>
+    <p>How does upsell work for a product listed this morning? Content features give it a vector from day one. But in many problems where content seems central, behaviour matters more: what shoppers actually buy together predicts the next purchase better than titles or categories. Behaviour has the harder cold start, so content must carry a new item until behaviour takes over.</p>
+    <ul>
+      <li>Give the model an input saying how much history to expect, such as the product's age or purchase count, so it learns to lean on content when that's small and on behaviour as it grows.</li>
+      <li>Train on examples from across that whole range. Today's catalogue is mostly old products, so features built from it bias training toward the established. <strong>Feature logging</strong> fixes this by recording each product's features as they were when it was shown, including its first days.</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 7 · Hand over from content to behaviour</b><span>Age the product</span></div><div class="pb" data-plate="cold"></div>
+    <figcaption class="pn">A new electric toothbrush's upsell neighbours as a blend of its name-based and cart-based similarities, weighted by purchases so far. The weight n / (n + 20) is illustrative; a real model learns the handover.</figcaption></div></figure>
+  <div class="col">
+    <h3>Putting it together in an interview</h3>
+    <ol>
+      <li><strong>Objective first</strong>: for checkout upsell, close means bought together, which is why the toothbrush sits next to toothpaste.</li>
+      <li><strong>Method and data</strong>: a matrix factorization baseline, then a two-tower model trained on held-out cart items with in-batch and mined hard negatives. A graph model only if you can say why the graph helps. Pretrained encoders for text and images.</li>
+      <li><strong>Measurement</strong>: recall@k for retrieval, ablations for features, an online test on upsell conversion.</li>
+      <li><strong>Serving</strong>: dimensions, versioning, freshness and cold start, because inference constraints shape the modelling.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. Pick the objective.</strong> For each feature, what should "close" mean? (a) Search results for "running shoes"; (b) "Customers also bought" on a product page; (c) "Similar items" when a product is out of stock.</p>
+      <details class="sol"><summary>Show the solution</summary><p>(a) Matches the query's meaning: text or query–click trained. (b) Bought together: complements, trained on co-purchase. (c) Substitutes: described alike or viewed in the same session but rarely bought together. That's the same space as (a)-style text similarity, or a model trained on "viewed then bought instead".</p></details></div>
+    <div class="ex"><p><strong>2. Why weight empty cells less?</strong> In matrix factorization, why give empty cells a weight like 0.15 instead of 1?</p>
+      <details class="sol"><summary>Show the solution</summary><p>An empty cell isn't a confident "no". The shopper may not have seen the product, or bought it elsewhere. Full weight would push genuinely related products apart and overwhelm the few positive cells, since most cells are empty. A small weight keeps a gentle push that stops everything from collapsing together.</p></details></div>
+    <div class="ex"><p><strong>3. In-batch negatives.</strong> With a batch of 1,024 held-out pairs, how many negatives does each query see, and what's the catch?</p>
+      <details class="sol"><summary>Show the solution</summary><p>1,023, for free. The catch: they're random draws from the batch, so most are easy. Popular items also appear as negatives more often, biasing against them, which teams correct with a sampling-probability correction. And easy negatives stop producing gradient, so you add mined hard negatives.</p></details></div>
+    <div class="ex"><p><strong>4. Triplet loss by hand.</strong> With margin 0.2, d(anchor, positive) = 0.5 and d(anchor, negative) = 0.6, what's the loss? What if d(anchor, negative) = 0.8?</p>
+      <details class="sol"><summary>Show the solution</summary><p>max(0, 0.5 − 0.6 + 0.2) = 0.1, so it still trains. With 0.8: max(0, 0.5 − 0.8 + 0.2) = max(0, −0.1) = 0: the triplet is satisfied and contributes no gradient.</p></details></div>
+    <div class="ex"><p><strong>5. A silent regression.</strong> After a retrain, upsell conversion drops 30% but nothing errors. What do you check first?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Version mixing: is the new query tower being run against an index built by the old item tower? Results still come back, just meaningless. Store the model version with every vector, rebuild the index with each retrain, and switch queries and index together (or run both side by side and cut over).</p></details></div>
+    <div class="ex"><p><strong>6. Cold start design.</strong> A marketplace adds 50,000 new listings a day. Sketch how a new listing gets good upsell neighbours from its first hour.</p>
+      <details class="sol"><summary>Show the solution</summary><p>An item tower that reads content (title through a pretrained text encoder, images through CLIP, category, brand, price) plus graph features from GraphSAGE over brand and category links, so day-one listings get vectors without retraining. Include listing age or purchase count as an input and train with feature logging so the model learns to shift from content to behaviour as purchases arrive. Embed new listings in an event-driven path as they're created.</p></details></div>
+
+    <h3>Further reading</h3>
+    <ul>
+      <li>Yifan Hu, Yehuda Koren and Chris Volinsky, <em>Collaborative Filtering for Implicit Feedback Datasets</em> (2008): weighted matrix factorization and ALS.</li>
+      <li>Aaron van den Oord and colleagues, <em>Representation Learning with Contrastive Predictive Coding</em> (2018): InfoNCE.</li>
+      <li>Xinyang Yi and colleagues, <em>Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations</em> (2019): two-tower retrieval at YouTube.</li>
+      <li>Florian Schroff and colleagues, <em>FaceNet</em> (2015): triplet loss.</li>
+      <li>Aditya Grover and Jure Leskovec, <em>node2vec</em> (2016); William Hamilton and colleagues, <em>Inductive Representation Learning on Large Graphs</em> (2017): GraphSAGE.</li>
+      <li>Edward Hu and colleagues, <em>LoRA: Low-Rank Adaptation of Large Language Models</em> (2021).</li>
+      <li>Aditya Kusupati and colleagues, <em>Matryoshka Representation Learning</em> (2022).</li>
+      <li>Zhuoran Liu and colleagues, <em>Monolith: Real Time Recommendation System With Collisionless Embedding Table</em> (2022).</li>
+      <li>Hello Interview's video recommendations breakdown, on two-tower candidate generation and cold start.</li>
+    </ul>
+    <p style="font-family:var(--disp);font-size:15px;color:var(--ink2)">The store, its 12 products and 60 carts are synthetic. Matrix factorization used weighted ALS with k = 8, empty-cell weight 0.15 and λ = 0.1 for 12 rounds; name similarities used averaged glove-wiki-gigaword-100 vectors. Run on 13 December 2026.</p>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>That's the whole book.</h2><p>Mark it finished to shelve it with a ribbon, or go back to the library.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#ai-engineering">Back to the AI Engineering shelf</a></div>
+  </div><div class="ft"></div></div>
+</section>
