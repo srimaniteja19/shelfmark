@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSync } from '@/lib/progress';
+import Skeleton from './Skeleton';
 
 const STEPS = [['queued', 'Queued'], ['building', 'Building'], ['ready', 'Ready to review'], ['published', 'Published']];
 const LABEL = { queued: 'Queued', building: 'Building', ready: 'Ready to review', published: 'Published', cancelled: 'Cancelled' };
@@ -59,7 +60,7 @@ export default function RequestsView() {
         <div className="rq-filters" role="tablist" aria-label="Filter requests">
           {FILTERS.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>{n}<span>{counts[k] ?? 0}</span></button>)}
         </div>
-        {!list ? <p className="lbl rq-loading">Loading…</p>
+        {!list ? <Skeleton rows={3} label="Loading requests" />
           : !shown.length ? <p className="rq-none">{filter === 'all' ? 'No requests yet.' : 'Nothing here.'}</p>
           : <ul className="rq-list">{shown.map(r => (
             <li key={r.id}><button type="button" className={'rq-item s-' + r.status} aria-current={cur?.id === r.id && !composing ? 'true' : undefined} onClick={() => { setComposing(false); pick(r.id); }}>

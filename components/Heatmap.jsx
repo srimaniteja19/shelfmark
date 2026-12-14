@@ -2,6 +2,7 @@
 // Your reading year: one square per day, coloured by how much you read, with your streak.
 import { useEffect, useMemo, useState } from 'react';
 import { localDay } from '@/lib/activity';
+import Skeleton from './Skeleton';
 
 const LEVELS = [['var(--hm0)', 'No reading'], ['var(--yellow)', 'Opened a module'], ['var(--lime)', '1 part'], ['var(--cyan)', '2 to 3 parts'], ['var(--violet)', '4 to 6 parts'], ['var(--pink)', '7 or more parts']];
 const level = d => !d ? 0 : d.parts >= 7 ? 5 : d.parts >= 4 ? 4 : d.parts >= 2 ? 3 : d.parts >= 1 ? 2 : d.opens ? 1 : 0;
@@ -36,7 +37,7 @@ export default function Heatmap() {
   }, [days]);
 
   const S = 13, G = 3, W = 53 * (S + G) + 28, H = 7 * (S + G) + 22;
-  if (!days) return <section className="heat" aria-busy="true"><div className="heat-top"><h2><i></i>Your reading year</h2></div><div style={{ height: H + 30 }} /></section>;
+  if (!days) return <section className="heat" aria-busy="true"><div className="heat-top"><h2><i></i>Your reading year</h2></div><Skeleton rows={1} kind="block" label="Loading your reading year" /></section>;
   const months = [];
   data.cols.forEach((col, w) => { const f = col[0]; if (f && f.d.getDate() <= 7) months.push([w, MON[f.d.getMonth()]]); });
 

@@ -9,7 +9,7 @@ import { logActivity } from '@/lib/activity';
 
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-export default function Reader({ id, js, kit }) {
+export default function Reader({ id, js, kit, minutes = 60 }) {
   useEffect(() => {
     const view = document.querySelector('.view[data-book]'), lec = document.getElementById('lec');
     if (!view || !lec) return;
@@ -32,8 +32,10 @@ export default function Reader({ id, js, kit }) {
     const onSel = () => jump(sel.value);
     sel?.addEventListener('change', onSel);
 
+    const left = document.getElementById('rh-left');
     const paint = () => {
       const s = getStore().books[id] || r;
+      if (left) { const done = chs.filter(ch => s.read?.[ch.id.slice(3)]).length, m = Math.round(minutes * (1 - done / Math.max(1, chs.length))); left.textContent = s.finished ? 'Finished' : m > 0 ? `${m} min left` : 'Almost done'; }
       for (const ch of chs) { const cid = ch.id.slice(3); lec.querySelector(`li[data-for="${cid}"]`)?.classList.toggle('read', !!s.read?.[cid]); }
       const fin = lec.querySelector('[data-finish]');
       if (fin) fin.innerHTML = s.finished ? '<svg aria-hidden="true"><use href="#i-check"/></svg> Finished, mark as unread' : 'Mark this module as finished';
@@ -54,10 +56,20 @@ export default function Reader({ id, js, kit }) {
     };
     lec.addEventListener('click', onClick);
 
+    // j / k: next or previous part
+    const onKey = e => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (e.key !== 'j' && e.key !== 'k') return;
+      const i = chs.findIndex(c => c.classList.contains('cur')), n = chs[Math.max(0, Math.min(chs.length - 1, (i < 0 ? 0 : i) + (e.key === 'j' ? 1 : -1)))];
+      n?.scrollIntoView({ behavior: smooth(), block: 'start' }); e.preventDefault();
+    };
+    addEventListener('keydown', onKey);
+
     const curIO = new IntersectionObserver(es => {
       for (const e of es) if (e.isIntersecting) {
         const ch = e.target, cid = ch.id.slice(3);
         if (now) now.textContent = ch.dataset.title; if (sel) sel.value = cid;
+        chs.forEach(x => x.classList.toggle('cur', x === ch)); dispatchEvent(new CustomEvent('sm:chapter', { detail: cid }));
         if (r.last !== cid) { r.last = cid; r.lastTitle = ch.dataset.short || ch.dataset.title; r.lat = Date.now(); save(); }
       }
     }, { rootMargin: '-35% 0px -60% 0px' });
@@ -82,7 +94,7 @@ export default function Reader({ id, js, kit }) {
 
     return () => {
       alive = false; curIO.disconnect(); endIO.disconnect(); ends.forEach(s => s.remove());
-      removeEventListener('scroll', onScroll); lec.removeEventListener('click', onClick); sel?.removeEventListener('change', onSel);
+      removeEventListener('scroll', onScroll); removeEventListener('keydown', onKey); lec.removeEventListener('click', onClick); chs.forEach(x => x.classList.remove('cur')); sel?.removeEventListener('change', onSel);
       plates?.stop?.(); pockets.forEach(a => a.remove());
     };
   }, [id, js, kit]);

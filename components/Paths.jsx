@@ -7,6 +7,7 @@ import { useCatalog } from './Catalog';
 import { useStore, status, pct } from '@/lib/progress';
 import { localDay } from '@/lib/activity';
 import { plan, weekIndex, fmtRange, PACES } from '@/lib/paths';
+import Skeleton from './Skeleton';
 
 let mineP = null;
 const getMine = (fresh) => (fresh || !mineP ? (mineP = fetch('/api/paths').then(r => r.ok ? r.json() : { mine: null }).then(j => j.mine).catch(() => null)) : mineP);
@@ -49,7 +50,7 @@ export function PathPlan({ path }) {
   const books = weeks.flatMap(w => w.items), done = books.filter(b => s.books[b.id]?.finished).length;
   const due = isMine ? weeks.slice(0, now).reduce((a, w) => a + w.items.length, 0) : 0; // weeks that have ended
   const track = !isMine ? '' : done >= due ? 'On track' : `${due - done} ${due - done === 1 ? 'module' : 'modules'} behind`;
-  if (mine === undefined) return <p className="lbl" style={{ padding: '24px var(--gut)' }}>Loading your plan…</p>;
+  if (mine === undefined) return <div style={{ padding: '24px var(--gut)' }}><Skeleton rows={3} kind="block" label="Loading your plan" /></div>;
   return (<>
     <div className="pp-bar">
       <div className="pp-prog"><b>{done}<small>/{books.length}</small></b><span className="lbl">modules finished{isMine ? ` · ${track}` : ''}</span><span className="meter"><i style={{ width: (books.length ? 100 * done / books.length : 0) + '%' }}></i></span></div>
@@ -81,7 +82,7 @@ export function PathPlan({ path }) {
 // "your path" card on the library page
 export function MyPath({ paths }) {
   const cat = useCatalog(), s = useStore(), [mine] = useMine();
-  if (mine === undefined) return null;
+  if (mine === undefined) return <section className="mypath" aria-busy="true"><Skeleton rows={1} kind="block" label="Loading your path" /></section>;
   const path = mine && paths.find(p => p.key === mine.path);
   if (!path) return (
     <section className="mypath empty"><div><span className="lbl"><svg aria-hidden="true"><use href="#i-path" /></svg> Learning paths</span><h2>Pick a goal, get a weekly plan</h2>

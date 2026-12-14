@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCatalog } from './Catalog';
 import { listHighlights, updateHighlight, deleteHighlight } from '@/lib/highlights';
 import { setPending } from '@/lib/nav';
+import Skeleton from './Skeleton';
 
 const fmtDate = d => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -73,6 +74,7 @@ export default function Notes() {
     </nav>
     <div className="nt-body">
       {err && <p className="err" role="alert">{err}</p>}
+      {!list && !err && <Skeleton rows={4} kind="row" label="Loading your notes" />}
       {list && !count && <div className="nt-empty"><b>No highlights here yet.</b><p>Open any module, select a sentence, and pick a colour or <b>Note</b>. It shows up here.</p></div>}
       {groups.map(g => (
         <section className="nt-mod" key={g.b.id} data-track={g.b.track} data-ink={g.b.ink}>

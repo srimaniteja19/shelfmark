@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { StatusChip, CoverActions } from './Progress';
 import Reader from './Reader';
 import Highlighter from './Highlighter';
+import ReadingSettings from './ReadingSettings';
+import ProgressRail from './ProgressRail';
 
 // A module page: cover, running head, the lecture and its plates. Used by the reader and by draft previews.
 export default function BookView({ b, c, m, cat, preview = null }) {
@@ -26,7 +28,7 @@ export default function BookView({ b, c, m, cat, preview = null }) {
           <CoverActions id={b.id} />
         </div>
       </section>
-      <div className="runhead"><div className="in"><Link className="rh-course" href={coursePath(c)} title={`Back to ${c.name}`} aria-label={`Back to ${c.name}`}><svg aria-hidden="true"><use href="#i-back" /></svg>{c.code}</Link><span className="ttl">{b.title}</span><span className="now" id="rh-now"></span>
+      <div className="runhead"><div className="in"><Link className="rh-course" href={coursePath(c)} title={`Back to ${c.name}`} aria-label={`Back to ${c.name}`}><svg aria-hidden="true"><use href="#i-back" /></svg>{c.code}</Link><span className="ttl">{b.title}</span><span className="now" id="rh-now"></span><span className="left" id="rh-left" aria-live="off"></span><ReadingSettings />
         <label><span hidden>Jump to a part</span><select id="rh-jump" aria-label="Jump to a part" defaultValue={L.chapters[0]?.id}>{L.chapters.map(ch => <option key={ch.id} value={ch.id}>{ch.short}</option>)}</select></label></div>
         <div className="ribbon" id="rh-rib"></div></div>
       <div id="lec" dangerouslySetInnerHTML={{ __html: L.html }} />
@@ -35,7 +37,8 @@ export default function BookView({ b, c, m, cat, preview = null }) {
         {next ? <Link className="btn solid" href={bookPath(next)}>{shelfmark(next)}: {next.title} <svg aria-hidden="true"><use href="#i-arrow" /></svg></Link> : <Link className="btn" href={coursePath(c)}>Back to {c.name}</Link>}
       </nav>
       {!preview && <Highlighter id={b.id} />}
-      <Reader id={b.id} js={b.js ? `/lectures/${b.id}.js` : null} kit={!!c.credit} />
+      <ProgressRail id={b.id} chapters={L.chapters} />
+      <Reader minutes={b.minutes} id={b.id} js={b.js ? `/lectures/${b.id}.js` : null} kit={!!c.credit} />
     </div>
   );
 }
