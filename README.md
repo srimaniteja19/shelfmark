@@ -11,20 +11,35 @@ Course text, examples and interactive plates are written fresh; each module link
 
 ## How it works
 
-A dependency-free static site: `index.html`, `assets/` (CSS and the app), `lectures/` (one HTML fragment and one plates script per book). Routing is hash-based, reading progress and theme live in `localStorage`, and search runs in the browser.
+- **Front end:** a static site with no build step: `index.html`, `assets/` (CSS and the app), `lectures/` (one HTML fragment and one plates script per book). Routing is hash-based and search runs in the browser.
+- **Progress:** always saved in the browser (`localStorage`). When you sign in, it also syncs to Postgres, so it follows you across devices.
+- **API:** two Vercel functions in `api/`:
+  - `api/auth/[action].js`: `signup`, `login`, `logout`, `me`. Passwords are hashed with scrypt; sessions are random tokens in an HttpOnly, SameSite=Lax cookie (only a SHA-256 of the token is stored); failed logins are rate-limited.
+  - `api/progress.js`: `GET` returns your saved progress, `PUT` merges this browser's progress into it and returns the result. Merging means two devices never undo each other: parts read are combined, and "finished" and "where I stopped" take the most recent change.
+- **Database:** any Postgres via `DATABASE_URL` (Neon on Vercel). Tables are created automatically on first use; `db/schema.sql` has the same SQL.
+- Without the API (a plain static host or the claude.ai preview), the account button simply doesn't appear and everything stays in the browser.
+
+## Environment variables
+
+| Name | Needed | What it does |
+|---|---|---|
+| `DATABASE_URL` | Yes | Postgres connection string. Set automatically when Neon is connected to the Vercel project. |
+| `SIGNUP_CODE` | Recommended | If set, creating an account needs this invite code, so strangers can't sign up. |
+| `SIGNUP` | Optional | Set to `closed` to turn sign-ups off completely (sign-in still works). |
 
 ## Run locally
 
 ```sh
-python3 -m http.server 8000
-# open http://localhost:8000
+npm install
+DATABASE_URL=postgres://... npm run dev   # any Postgres, local or Neon
+# open http://localhost:3000
 ```
 
-(Opening `index.html` directly from disk won't work, because lectures are fetched.)
+Static only, without accounts: `python3 -m http.server 8000`. (Opening `index.html` from disk won't work, because lectures are fetched.)
 
 ## Deploy
 
-Import the repository in Vercel with the **Other** framework preset, no build command, and the project root as the output directory. `vercel.json` only adds cache headers.
+Import the repository in Vercel with the **Other** framework preset and no build command. Connect Neon from the project's **Storage** tab (this sets `DATABASE_URL`), add `SIGNUP_CODE`, and redeploy. `vercel.json` adds cache headers.
 
 ## Adding content
 

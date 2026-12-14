@@ -1,0 +1,16 @@
+{
+  "name": "shelfmark",
+  "private": true,
+  "type": "module",
+  "description": "Shelfmark: a personal study library. Static site plus Vercel functions for accounts and synced progress.",
+  "scripts": {
+    "dev": "node dev/server.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2"
+  },
+  "devDependencies": {
+    "pg": "^8.16.0"
+  }
+}

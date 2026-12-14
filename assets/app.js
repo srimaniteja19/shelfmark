@@ -211,7 +211,8 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const KEY = 'shelfmark-v1';
 let store = { books: {} };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.books) store = s; } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+let onSave = null; // set by the account sync below
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} onSave?.(); };
 const rec = id => store.books[id] || (store.books[id] = { read: {}, last: null, finished: false, total: 12, seen: 0 });
 const pct = b => { const r = store.books[b.id]; if (!r) return 0; if (r.finished) return 100; return Math.round(100 * Object.keys(r.read).length / (r.total || 12)); };
 const status = b => { const r = store.books[b.id]; if (!r) return ['Not started', '']; if (r.finished) return ['Finished', 'done']; if (Object.keys(r.read).length || r.last) return ['Reading', 'reading']; return ['Not started', '']; };
@@ -524,7 +525,7 @@ async function lecture(b) {
     for (const e of es) if (e.isIntersecting) {
       const ch = e.target, id = ch.id.slice(3);
       now.textContent = ch.dataset.title; sel.value = id;
-      r.last = id; r.lastTitle = ch.dataset.short || ch.dataset.title; save();
+      if (r.last !== id) { r.last = id; r.lastTitle = ch.dataset.short || ch.dataset.title; r.lat = Date.now(); save(); }
     }
   }, { rootMargin: '-35% 0px -60% 0px' });
   chs.forEach(ch => curIO.observe(ch));
@@ -537,7 +538,7 @@ async function lecture(b) {
     rib.style.setProperty('--p', Math.max(0, Math.min(1, -box.top / (h > 0 ? h : 1))).toFixed(4));
   };
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
-  lec.querySelector('[data-finish]')?.addEventListener('click', () => { r.finished = !r.finished; save(); paint(); });
+  lec.querySelector('[data-finish]')?.addEventListener('click', () => { r.finished = !r.finished; r.fat = Date.now(); save(); paint(); });
 
   readerCleanup = () => { curIO.disconnect(); endIO.disconnect(); removeEventListener('scroll', onScroll); curPlates?.stop?.(); curPlates = null; };
 
@@ -562,7 +563,7 @@ if (skinBox) {
   skinBox.querySelectorAll('button').forEach(b => {
     const probe = document.createElement('span'); probe.dataset.skin = b.dataset.skin;
     b.style.cssText = { paper: '--a:#C6F432;--b:#FF3E9A;--c:#F2EFE6', lilac: '--a:#6B4BFF;--b:#FFE14D;--c:#ECE6FF', night: '--a:#3FD0FF;--b:#FF3E9A;--c:#121212' }[b.dataset.skin];
-    b.addEventListener('click', () => { chosenSkin = b.dataset.skin; try { localStorage.setItem('shelfmark-skin', chosenSkin); } catch (e) {} applySkin(chosenSkin); });
+    b.addEventListener('click', () => { chosenSkin = b.dataset.skin; try { localStorage.setItem('shelfmark-skin', chosenSkin); localStorage.setItem('shelfmark-skin-at', Date.now()); } catch (e) {} applySkin(chosenSkin); onSave?.(); });
   });
 }
 applySkin(chosenSkin || autoSkin());
@@ -676,6 +677,127 @@ addEventListener('keydown', e => {
   const typing = e.target.matches?.('input, textarea, select, [contenteditable]');
   if ((e.key === '/' && !typing) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); openSearch(); }
 });
+
+/* ---------- account: sign in, sign up, and sync progress to the database ----------
+   Only active when the site runs with its API (on Vercel or `npm run dev`).
+   Elsewhere (a plain static copy) everything stays in this browser, as before. */
+const Sync = { user: null, signup: 'open', state: 'off', at: 0, timer: 0, retry: 0, busy: false, again: false };
+const api = (url, opt = {}) => fetch(url, { method: opt.method || 'GET', credentials: 'same-origin', keepalive: !!opt.keepalive,
+  headers: opt.body ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined });
+function localData() {
+  let skin = null, skinAt = 0; try { skin = localStorage.getItem('shelfmark-skin'); skinAt = +localStorage.getItem('shelfmark-skin-at') || 0; } catch (e) {}
+  return skin ? { books: store.books, skin, skinAt } : { books: store.books };
+}
+function adopt(d) {
+  if (!d || !d.books) return false;
+  const before = JSON.stringify(store.books);
+  for (const [id, r] of Object.entries(d.books)) store.books[id] ? Object.assign(store.books[id], r) : (store.books[id] = r);
+  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+  let skinAt = 0; try { skinAt = +localStorage.getItem('shelfmark-skin-at') || 0; } catch (e) {}
+  if (d.skin && (d.skinAt || 0) > skinAt && SKINS.some(([k]) => k === d.skin)) {
+    chosenSkin = d.skin; try { localStorage.setItem('shelfmark-skin', d.skin); localStorage.setItem('shelfmark-skin-at', d.skinAt); } catch (e) {} applySkin(d.skin);
+  }
+  return JSON.stringify(store.books) !== before;
+}
+async function push(first) {
+  if (!Sync.user) return;
+  if (Sync.busy) { Sync.again = true; return; }
+  Sync.busy = true; clearTimeout(Sync.timer); Sync.timer = 0; setSync('syncing');
+  try {
+    const r = await api('/api/progress', { method: 'PUT', body: { data: localData() } });
+    if (r.status === 401) { signedOut(); return; }
+    if (!r.ok) throw 0;
+    const changed = adopt((await r.json()).data);
+    Sync.at = Date.now(); setSync('ok');
+    if (first && changed && !BOOKS.some(b => b.id === location.hash.slice(1))) route();
+  } catch (e) { setSync('error'); clearTimeout(Sync.retry); Sync.retry = setTimeout(push, 30000); }
+  finally { Sync.busy = false; if (Sync.again) { Sync.again = false; schedulePush(); } }
+}
+function schedulePush() { if (!Sync.user) return; clearTimeout(Sync.timer); Sync.timer = setTimeout(push, 1500); }
+onSave = schedulePush;
+addEventListener('pagehide', () => { if (Sync.user && Sync.timer) api('/api/progress', { method: 'PUT', body: { data: localData() }, keepalive: true }); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Sync.user && Date.now() - Sync.at > 20000) push(true); });
+
+const tools = document.querySelector('.mast .tools');
+const abtn = document.createElement('button');
+abtn.type = 'button'; abtn.className = 'sbtn abtn'; abtn.hidden = true;
+tools?.insertBefore(abtn, tools.querySelector('.skins'));
+const acct = document.createElement('div');
+acct.className = 'acct'; acct.setAttribute('role', 'dialog'); acct.setAttribute('aria-modal', 'true'); acct.setAttribute('aria-labelledby', 'ac-h');
+acct.innerHTML = `<div class="box"><div class="hd"><h2 id="ac-h">Your account</h2><button type="button" class="x" data-close>Close</button></div><div class="bd" id="ac-bd"></div></div>`;
+document.body.appendChild(acct);
+const acBody = acct.querySelector('#ac-bd');
+let acMode = 'login', acFocus = null;
+const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 10 ? 'just now' : s < 60 ? s + ' seconds ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; };
+function setSync(st) {
+  Sync.state = st;
+  const label = !Sync.user ? 'Sign in' : st === 'error' ? 'Offline' : st === 'syncing' ? 'Syncing' : 'Synced';
+  abtn.innerHTML = `<svg aria-hidden="true"><use href="#i-user"/></svg><span>${label}</span>${Sync.user ? `<i class="dot ${st}"></i>` : ''}`;
+  abtn.setAttribute('aria-label', Sync.user ? `Account: ${Sync.user.email}, ${label.toLowerCase()}` : 'Sign in to sync your progress');
+  if (acct.classList.contains('on') && Sync.user) paintAccount();
+}
+function paintAccount() {
+  if (Sync.user) {
+    const st = Sync.state === 'error' ? 'Could not reach the server. Your progress is safe in this browser and will sync when it can.'
+      : Sync.state === 'syncing' ? 'Syncing…' : Sync.at ? 'Synced ' + ago(Sync.at) + '.' : 'Ready.';
+    const done = BOOKS.filter(b => store.books[b.id]?.finished).length, started = BOOKS.filter(b => store.books[b.id]).length;
+    acBody.innerHTML = `<p class="who">Signed in as <b>${esc(Sync.user.email)}</b></p>
+      <p>Your reading progress and theme are saved to your account and follow you to any device you sign in on.</p>
+      <dl class="stats"><div><dt>Books opened</dt><dd>${started}</dd></div><div><dt>Finished</dt><dd>${done}</dd></div></dl>
+      <p class="st" role="status">${st}</p>
+      <div class="acts"><button type="button" class="btn solid" data-sync>Sync now</button><button type="button" class="btn" data-out>Sign out</button></div>`;
+    acBody.querySelector('[data-sync]').addEventListener('click', () => push(true));
+    acBody.querySelector('[data-out]').addEventListener('click', async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) {} signedOut(); paintAccount(); });
+    return;
+  }
+  const up = acMode === 'signup', closed = Sync.signup === 'closed';
+  acBody.innerHTML = `<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="${!up}" data-mode="login">Sign in</button>${closed ? '' : `<button type="button" role="tab" aria-selected="${up}" data-mode="signup">Create account</button>`}</div>
+    <p>${up ? 'Create an account to keep your reading progress and theme in sync across devices. Progress already in this browser comes with you.' : 'Sign in to sync your reading progress and theme across devices.'}</p>
+    <form novalidate>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Password<input name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="8" required>${up ? '<small>At least 8 characters.</small>' : ''}</label>
+      ${up && Sync.signup === 'code' ? '<label>Invite code<input name="code" autocomplete="off" required><small>This library is invite-only.</small></label>' : ''}
+      <p class="err" role="alert"></p>
+      <button class="btn solid" type="submit">${up ? 'Create account' : 'Sign in'}</button>
+    </form>`;
+  acBody.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { acMode = b.dataset.mode; paintAccount(); acBody.querySelector('input')?.focus(); }));
+  const form = acBody.querySelector('form'), err = form.querySelector('.err'), sub = form.querySelector('[type=submit]');
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); err.textContent = '';
+    const f = Object.fromEntries(new FormData(form));
+    if (!/\S+@\S+\.\S+/.test(f.email || '')) { err.textContent = 'Enter a valid email address.'; form.email.focus(); return; }
+    if ((f.password || '').length < 8) { err.textContent = 'Use a password of at least 8 characters.'; form.password.focus(); return; }
+    sub.disabled = true; sub.textContent = up ? 'Creating…' : 'Signing in…';
+    try {
+      const r = await api('/api/auth/' + acMode, { method: 'POST', body: f }), j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+      Sync.user = j.user; setSync('syncing'); paintAccount(); acBody.querySelector('[data-sync]')?.focus(); footNote(); await push(true);
+    } catch (x) { err.textContent = x.message || 'Could not reach the server.'; sub.disabled = false; sub.textContent = up ? 'Create account' : 'Sign in'; }
+  });
+}
+function signedOut() { Sync.user = null; Sync.at = 0; clearTimeout(Sync.timer); clearTimeout(Sync.retry); setSync('off'); footNote(); }
+function footNote() {
+  const s = document.querySelector('.foot span');
+  if (s) s.textContent = Sync.user ? 'A private library of system design and AI engineering. Your reading progress syncs to your account.' : 'A private library of system design and AI engineering. Your reading progress stays in this browser until you sign in.';
+}
+function openAccount() { acFocus = document.activeElement; paintAccount(); acct.classList.add('on'); (acBody.querySelector('input') || acct.querySelector('[data-close]')).focus(); }
+function closeAccount() { acct.classList.remove('on'); acFocus?.focus?.(); }
+abtn.addEventListener('click', openAccount);
+acct.addEventListener('click', e => { if (e.target === acct || e.target.closest('[data-close]')) closeAccount(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && acct.classList.contains('on')) closeAccount(); });
+acct.addEventListener('keydown', e => {
+  if (e.key === 'Tab') { const f = [...acct.querySelectorAll('button:not([disabled]), input')]; const a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { z.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === z) { a.focus(); e.preventDefault(); } }
+});
+(async () => {
+  try {
+    const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (!r.ok || !/json/.test(r.headers.get('content-type') || '')) return;
+    const j = await r.json();
+    Sync.signup = j.signup || 'open'; abtn.hidden = false;
+    if (j.user) { Sync.user = j.user; footNote(); setSync('syncing'); push(true); } else { setSync('off'); footNote(); }
+  } catch (e) {}
+})();
 
 function route() {
   readerCleanup?.(); readerCleanup = null;
