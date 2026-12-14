@@ -6,7 +6,7 @@ const Mini = ({ b, mini }) => <span dangerouslySetInnerHTML={{ __html: mini(b) }
 
 export default function CourseCard({ c, cat }) {
   const { booksOf, modulesOf, bookPath, coursePath, mini, shelfmark } = cat;
-  const mods = modulesOf(c), built = booksOf(c), lessons = mods.reduce((a, m) => a + m.lessons.length, 0), first = built[0];
+  const built = booksOf(c), mods = c.credit ? modulesOf(c) : modulesOf(c).filter(m => built.some(b => b.no === m.no)), lessons = mods.reduce((a, m) => a + m.lessons.length, 0), first = built[0];
   const minutes = built.reduce((a, b) => a + b.minutes, 0);
   return (
     <article className="ccard" data-track={c.key}>

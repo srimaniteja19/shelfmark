@@ -6,7 +6,9 @@ import { CatalogProvider } from '@/components/Catalog';
 import { getCatalogData } from '@/lib/content';
 
 export default async function AppLayout({ children }) {
-  const data = await getCatalogData();
+  const full = await getCatalogData();
+  // the browser only needs names and module metadata, not course outlines (which can list unpublished modules)
+  const data = { courses: full.courses.map(({ parts, blurb, ...c }) => c), books: full.books };
   return (<CatalogProvider data={data}>
     <Masthead />
     <main id="view">{children}</main>

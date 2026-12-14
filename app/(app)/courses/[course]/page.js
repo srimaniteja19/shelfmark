@@ -14,7 +14,7 @@ export default async function Course({ params }) {
   const { COURSES, courseByHash, modulesOf, booksOf, bookFor, bookPath, coursePath, mini } = await getCatalog();
   const c = courseByHash((await params).course);
   if (!c) notFound();
-  const mods = modulesOf(c), built = booksOf(c), lessons = mods.reduce((a, m) => a + m.lessons.length, 0);
+  const built = booksOf(c), mods = c.credit ? modulesOf(c) : modulesOf(c).filter(m => bookFor(c, m.no)), lessons = mods.reduce((a, m) => a + m.lessons.length, 0);
   const minutes = built.reduce((a, b) => a + b.minutes, 0), plates = built.reduce((a, b) => a + b.plates, 0);
   return (
     <div className="view course-page" data-track={c.key}>
@@ -30,7 +30,7 @@ export default async function Course({ params }) {
             : <p className="credit">An original Shelfmark course: long-form lectures with interactive plates, exercises and further reading.</p>}
         </div>
       </section>
-      <div className="ch-body">{c.parts.map((p, pi) => (
+      <div className="ch-body">{c.parts.map(p => ({ ...p, modules: c.credit ? p.modules : p.modules.filter(m => bookFor(c, m.no)) })).filter(p => p.modules.length).map((p, pi) => (
         <section className="cpart" key={pi}><h2><span className="lbl">Part {pi + 1}</span>{p.name}</h2>
           {p.modules.map(m => {
             const b = bookFor(c, m.no);
