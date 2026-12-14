@@ -4,6 +4,7 @@ import Search from '@/components/Search';
 import HashRedirect from '@/components/HashRedirect';
 import { CatalogProvider } from '@/components/Catalog';
 import { getCatalogData } from '@/lib/content';
+import OwnerLink from '@/components/OwnerLink';
 
 export default async function AppLayout({ children }) {
   const full = await getCatalogData();
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }) {
         <Link href="/library/progress">Your progress</Link>
         <Link href="/paths">Learning paths</Link>
         <Link href="/notes">My notes</Link>
+        <OwnerLink href="/library/requests">Requests</OwnerLink>
       </nav>
       <div className="foot-bot"><span>Shelfmark · {new Date().getFullYear()}</span><span>Press <kbd>/</kbd> to search every course</span></div>
     </footer>
