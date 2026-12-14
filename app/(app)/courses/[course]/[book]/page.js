@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getCatalog, getModule } from '@/lib/content';
 import { StatusChip, CoverActions } from '@/components/Progress';
 import Reader from '@/components/Reader';
+import Highlighter from '@/components/Highlighter';
 
 export const revalidate = 3600;
 export const generateStaticParams = () => [];
@@ -46,6 +47,7 @@ export default async function Book({ params }) {
         {prev ? <Link className="btn" href={bookPath(prev)}><svg aria-hidden="true"><use href="#i-back" /></svg> {shelfmark(prev)}: {prev.title}</Link> : <span />}
         {next ? <Link className="btn solid" href={bookPath(next)}>{shelfmark(next)}: {next.title} <svg aria-hidden="true"><use href="#i-arrow" /></svg></Link> : <Link className="btn" href={coursePath(c)}>Back to {c.name}</Link>}
       </nav>
+      <Highlighter id={b.id} />
       <Reader id={b.id} js={b.js ? `/lectures/${b.id}.js` : null} kit={!!c.credit} />
     </div>
   );

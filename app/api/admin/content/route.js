@@ -3,16 +3,17 @@
 //
 //   GET  /api/admin/content                 -> the catalogue (courses and module metadata)
 //   GET  /api/admin/content?module=<id>     -> one module, with its source HTML and plates script
-//   POST /api/admin/content  { courses?: [...], modules?: [...], assets?: [...], remove?: { modules?: [ids], courses?: [keys] } }
+//   POST /api/admin/content  { courses?: [...], modules?: [...], assets?: [...], paths?: [...], remove?: { modules?: [ids], courses?: [keys], paths?: [keys] } }
 //
 // course: { key, hash, code, name, blurb, credit?, parts: [{ name, modules: [{ no, title, short, lessons: [] }] }], position }
 // module: { id, course, no, ink, title, short, sub, plates, minutes, added, cover_svg, source_html, plates_js? }
 // asset:  { path: 'lectures/<file>', type, body }
+// path:   { key, name, goal, blurb, modules: [module ids in order], position }
 import { timingSafeEqual } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { q, ensureSchema } from '@/lib/server/db';
 import { json, fail } from '@/lib/server/auth';
-import { UPSERT, moduleParams, courseParams } from '@/lib/schema';
+import { UPSERT, moduleParams, courseParams, pathParams } from '@/lib/schema';
 import { processModule } from '@/lib/process';
 import { makeCatalog } from '@/lib/catalog';
 import { getCatalogData } from '@/lib/content';
@@ -48,7 +49,7 @@ export async function POST(req) {
     await ensureSchema();
     const body = await req.json().catch(() => null);
     if (!body) return json({ error: 'Send JSON.' }, 400);
-    const { courses = [], modules = [], assets = [], remove = {} } = body;
+    const { courses = [], modules = [], assets = [], paths = [], remove = {} } = body;
 
     for (const c of courses) {
       if (!ID.test(c.key || '') || !ID.test(c.hash || '') || !c.name || !c.code) return json({ error: `Course needs key, hash, code and name: ${c.key}` }, 400);
@@ -70,10 +71,15 @@ export async function POST(req) {
       if (!/^lectures\/[\w.-]+$/.test(a.path || '') || typeof a.body !== 'string') return json({ error: `Asset needs path lectures/<file> and body: ${a.path}` }, 400);
       await q(UPSERT.asset, [a.path, a.type || 'text/plain; charset=utf-8', a.body]);
     }
+    for (const p of paths) {
+      if (!ID.test(p.key || '') || !p.name || !Array.isArray(p.modules)) return json({ error: `Path needs key, name and modules: ${p.key}` }, 400);
+      await q(UPSERT.path, pathParams(p));
+    }
+    for (const key of remove.paths || []) await q(`delete from paths where key = $1`, [key]);
     for (const id of remove.modules || []) await q(`delete from modules where id = $1`, [id]);
     for (const key of remove.courses || []) await q(`delete from courses where key = $1`, [key]);
 
     revalidatePath('/', 'layout');
-    return json({ ok: true, courses: courses.map(c => c.key), modules: written, assets: assets.map(a => a.path), removed: remove });
+    return json({ ok: true, courses: courses.map(c => c.key), paths: paths.map(p => p.key), modules: written, assets: assets.map(a => a.path), removed: remove });
   } catch (e) { return fail(e); }
 }

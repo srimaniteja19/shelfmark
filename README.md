@@ -22,6 +22,13 @@ A private study library of long-form, interactive courses, styled like a cut-and
 - **Sign-in**: `proxy.js` checks a signed session cookie on every request (no database call) and sends signed-out visitors to `/login`. That covers pages, plates scripts and `/search-index.json`.
 - **Accounts and progress**: `app/api/auth/[action]` and `app/api/progress` (merges devices). Passwords are scrypt hashes; sessions are stored hashed; failed logins are rate-limited.
 
+## Reader features
+
+- **Highlights and margin notes**: select text in a module to highlight it (four colours) or add a note; click a highlight to edit it. Stored per user in `highlights`, anchored to a passage by chapter, passage index and character offsets. `/notes` lists them by course and module, filters by course, and exports Markdown. API: `/api/highlights`.
+- **Pocket plates**: every plate has an "Open alone" link to `/plate/<module>/<plate>`, a page with just that simulation, previous and next plates, and a list of the module's plates.
+- **Reading year**: the reader logs each module opened and each part finished per local day (`activity`, `/api/activity`). The library shows a year heatmap with current and longest streak.
+- **Learning paths**: `paths` holds goals as ordered module lists across courses (editable through the admin API). `/paths` lists them; starting one at a weekly pace (`user_paths`, `/api/paths`) gives a week-by-week plan that tracks progress and shows whether you are on track. The library shows your current week.
+
 ## Content admin API
 
 `/api/admin/content`, with `Authorization: Bearer <ADMIN_TOKEN>`:

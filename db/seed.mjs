@@ -2,7 +2,7 @@
 // of it yet, it writes every course, module and asset into Postgres. Once the content is in the
 // database the seed file can be deleted; this step then does nothing.
 import { existsSync, readFileSync } from 'node:fs';
-import { SCHEMA, SCHEMA_CHECK, UPSERT, moduleParams, courseParams } from '../lib/schema.js';
+import { SCHEMA, SCHEMA_CHECK, UPSERT, moduleParams, courseParams, pathParams } from '../lib/schema.js';
 import { processModule } from '../lib/process.js';
 import { makeCatalog } from '../lib/catalog.js';
 
@@ -29,8 +29,9 @@ try {
     for (const c of seed.courses) await q(UPSERT.course, courseParams(c));
     for (const m of seed.modules) await q(UPSERT.module, moduleParams(m, processModule(m.source_html, cat.pathForHash)));
     for (const a of seed.assets) await q(UPSERT.asset, [a.path, a.type, a.body]);
+    for (const p of seed.paths || []) await q(UPSERT.path, pathParams(p));
     await q(`insert into meta(key, value) values ('seed_version', $1) on conflict (key) do update set value = excluded.value`, [seed.version]);
-    console.log(`[seed] loaded ${seed.courses.length} courses, ${seed.modules.length} modules, ${seed.assets.length} assets (version ${seed.version})`);
+    console.log(`[seed] loaded ${seed.courses.length} courses, ${seed.modules.length} modules, ${seed.assets.length} assets, ${(seed.paths || []).length} paths (version ${seed.version})`);
   }
 } catch (e) {
   console.error('[seed] failed:', e.message); process.exitCode = 1;

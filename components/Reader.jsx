@@ -4,11 +4,9 @@
 import { useEffect } from 'react';
 import { rec, save, getStore } from '@/lib/progress';
 import { takePending, landOn } from '@/lib/nav';
+import { startPlates } from '@/lib/plates';
+import { logActivity } from '@/lib/activity';
 
-const loaded = {}, platesFor = {};
-const loadScript = src => loaded[src] || (loaded[src] = new Promise((ok, no) => {
-  const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete loaded[src]; no(); }; document.body.appendChild(s);
-}));
 const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
 export default function Reader({ id, js, kit }) {
@@ -19,6 +17,15 @@ export default function Reader({ id, js, kit }) {
     const r = rec(id);
     const chs = [...lec.querySelectorAll('[data-ch]')];
     r.seen = Date.now(); r.total = chs.length; save();
+    logActivity('open');
+
+    // every plate gets a link to open it on its own page
+    const pockets = [...lec.querySelectorAll('figure.plate')].map(fig => {
+      const name = fig.querySelector('[data-plate]')?.dataset.plate, ph = fig.querySelector('.ph');
+      if (!name || name === 'cover' || !ph) return null;
+      const a = document.createElement('a'); a.className = 'pocket'; a.href = `/plate/${id}/${name}`; a.title = 'Open this plate on its own';
+      a.innerHTML = '<svg aria-hidden="true"><use href="#i-pocket"/></svg><span>Open alone</span>'; ph.appendChild(a); return a;
+    }).filter(Boolean);
 
     const sel = document.getElementById('rh-jump'), now = document.getElementById('rh-now'), rib = document.getElementById('rh-rib');
     const jump = to => document.getElementById('ch-' + to)?.scrollIntoView({ behavior: smooth(), block: 'start' });
@@ -57,7 +64,7 @@ export default function Reader({ id, js, kit }) {
     chs.forEach(ch => curIO.observe(ch));
     const ends = chs.map(ch => { const s = document.createElement('div'); s.dataset.end = ch.id.slice(3); s.style.height = '1px'; ch.appendChild(s); return s; });
     const endIO = new IntersectionObserver(es => {
-      for (const e of es) if (e.isIntersecting) { const cid = e.target.dataset.end; if (!r.read[cid]) { r.read[cid] = true; save(); paint(); } }
+      for (const e of es) if (e.isIntersecting) { const cid = e.target.dataset.end; if (!r.read[cid]) { r.read[cid] = true; save(); paint(); logActivity('part'); } }
     });
     ends.forEach(s => endIO.observe(s));
 
@@ -68,13 +75,7 @@ export default function Reader({ id, js, kit }) {
     addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
     (async () => {
-      if (js) {
-        try {
-          if (!platesFor[js]) { if (kit) await loadScript('/lectures/kit.js'); await loadScript(js); platesFor[js] = window.SM_PLATES; }
-          if (!alive) return;
-          plates = platesFor[js]; plates?.init(view);
-        } catch (e) { console.warn('plates failed', e); }
-      }
+      try { if (js && alive) plates = await startPlates(view, js, kit); if (!alive) plates?.stop?.(); } catch (e) { console.warn('plates failed', e); }
       const p = takePending(id);
       if (p && alive) setTimeout(() => landOn(p), 60);
     })();
@@ -82,7 +83,7 @@ export default function Reader({ id, js, kit }) {
     return () => {
       alive = false; curIO.disconnect(); endIO.disconnect(); ends.forEach(s => s.remove());
       removeEventListener('scroll', onScroll); lec.removeEventListener('click', onClick); sel?.removeEventListener('change', onSel);
-      plates?.stop?.();
+      plates?.stop?.(); pockets.forEach(a => a.remove());
     };
   }, [id, js, kit]);
   return null;

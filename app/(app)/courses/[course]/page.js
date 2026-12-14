@@ -20,7 +20,7 @@ export default async function Course({ params }) {
     <div className="view course-page" data-track={c.key}>
       <section className="ch-head">
         <div>
-          <p className="lbl"><Link href="/library">Library</Link> · {mods.length} {mods.length === 1 ? 'module' : 'modules'}{lessons ? ` · ${lessons} lessons` : ''} · {plates} interactive plates</p>
+          <p className="lbl"><Link href="/library">Library</Link> · <Link href={`/notes?course=${c.hash}`}>My notes</Link> · {mods.length} {mods.length === 1 ? 'module' : 'modules'}{lessons ? ` · ${lessons} lessons` : ''} · {plates} interactive plates</p>
           <h1>{c.name}</h1><p className="dek">{c.blurb}</p>
         </div>
         <div className="ch-side">
