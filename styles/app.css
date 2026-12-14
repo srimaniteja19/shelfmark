@@ -558,3 +558,10 @@ html.focus-read .mast,html.focus-read footer.foot{opacity:.4}
 .fan:hover .fan-card{margin-left:calc(var(--w) * -.22)}
 .fan:hover .fan-card:first-child{margin-left:0}
 @media(max-width:700px){.fan{--w:var(--cap)}.fan:hover .fan-card{margin-left:8px}}
+/* "+N more" as a card stub at the end of the hand */
+.fan:has(.fan-more){--more:64px}
+.fan-more{flex:none;align-self:flex-end;margin-left:14px;width:48px;height:calc(var(--w) * 1.42);display:grid;place-content:center;gap:2px;text-align:center;white-space:nowrap;background:var(--ink);color:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--t);font:700 15px/1 var(--label);padding:0;transform:rotate(3deg);transform-origin:50% 120%;transition:transform .35s cubic-bezier(.16,1,.3,1);text-decoration:none}
+.fan-more small{font:700 9px/1 var(--label);text-transform:uppercase;letter-spacing:.08em;opacity:.8}
+.fan:hover .fan-more{transform:rotate(0)}
+.fan-more:hover{transform:translateY(-6px)!important}
+@media(max-width:700px){.fan-more{transform:none;margin-left:8px}}

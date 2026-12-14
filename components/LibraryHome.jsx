@@ -69,7 +69,7 @@ function Strip({ books, s, bookPath }) {
 }
 
 /* ---------- 4. fanned covers ---------- */
-function Fan({ books, mini, bookPath, max = 6 }) {
+function Fan({ books, mini, bookPath, course, max = 6 }) {
   const shown = books.slice(0, max), n = shown.length, more = books.length - n;
   return (
     <div className="fan" style={{ '--n': n }}>
@@ -78,7 +78,7 @@ function Fan({ books, mini, bookPath, max = 6 }) {
           <Link href={bookPath(b)} className="fan-card" style={{ '--i': i, '--mid': (n - 1) / 2 }} aria-label={b.title} dangerouslySetInnerHTML={{ __html: mini(b) }} />
         </ViewTransition>
       ))}
-      {more > 0 && <span className="fan-more">+{more}</span>}
+      {more > 0 && <Link href={course} className="fan-more" aria-label={`${more} more modules`}>+{more}<small>more</small></Link>}
     </div>
   );
 }
@@ -112,7 +112,7 @@ export function CourseBento({ courses }) {
               {big && <p>{c.blurb}</p>}
             </Link>
             <div className="tile-body">
-              <Fan books={books} mini={cat.mini} bookPath={cat.bookPath} max={big ? 7 : 4} />
+              <Fan books={books} mini={cat.mini} bookPath={cat.bookPath} course={`/courses/${c.hash}`} max={big ? 7 : 4} />
               {big && <UpNext books={books} s={s} cat={cat} />}
               <div className="tile-prog">
                 <Strip books={books} s={s} bookPath={cat.bookPath} />
