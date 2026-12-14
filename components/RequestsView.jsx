@@ -22,7 +22,7 @@ export default function RequestsView() {
   const S = useSync(), router = useRouter(), sp = useSearchParams();
   const [list, setList] = useState(null), [err, setErr] = useState(''), [filter, setFilter] = useState('all');
   const [composing, setComposing] = useState(false), [body, setBody] = useState(''), [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState(''), [full, setFull] = useState(false);
+  const [reply, setReply] = useState(''), [full, setFull] = useState(false), [yt, setYt] = useState(''), [ytTitle, setYtTitle] = useState('');
   const cat = useCatalog();
   const [kind, setKind] = useState('course'), [mod, setMod] = useState(''), [chapter, setChapter] = useState(''), [length, setLength] = useState('overview');
   const sel = sp.get('r');
@@ -51,9 +51,9 @@ export default function RequestsView() {
       setBody(''); setComposing(false); setFilter('all'); await load(); pick(j.id);
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
-  const act = async (action, comment) => {
+  const act = async (action, comment, extra = {}) => {
     setErr('');
-    try { const r = await fetch(`/api/requests/${cur.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, comment }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); setReply(''); await load(); }
+    try { const r = await fetch(`/api/requests/${cur.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, comment, ...extra }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); setReply(''); await load(); }
     catch (x) { setErr(x.message); }
   };
 
@@ -89,7 +89,7 @@ export default function RequestsView() {
               <p className="hint">Describe the course or module: a link to follow, a transcript, a topic and how deep to go. Claude builds it as a draft you review before anyone else sees it.</p>
               <textarea rows={8} value={body} onChange={e => setBody(e.target.value)} autoFocus placeholder={'Examples:\n· Next course: https://www.kirupa.com/…, same approach as AI Fundamentals.\n· Add a module on caching to System Design.\n· Turn this transcript into a lecture: …'} />
             </> : <>
-              <p className="hint">Claude scripts, animates and narrates an explainer for the module, uploads it unlisted to Prompt to Packet and puts it on the module page once you publish it.</p>
+              <p className="hint">Claude scripts, animates and narrates an explainer for the module and sends you the MP4 in your Shelfmark chat. You upload it to Prompt to Packet as Unlisted and paste the link here; it goes onto the module page.</p>
               <div className="rq-fields">
                 <label><span className="lbl">Module</span>
                   <select value={mod} onChange={e => { setMod(e.target.value); setChapter(''); }} required>
@@ -120,6 +120,18 @@ export default function RequestsView() {
                 : <ol className="rq-steps" aria-label="Progress">{STEPS.map(([k, n], i) => <li key={k} className={i < step ? 'past' : i === step ? 'now' : ''} aria-current={i === step ? 'step' : undefined}>{n}</li>)}</ol>}
             </header>
 
+            {cur.kind === 'video' && ['building', 'ready'].includes(cur.status) && !cur.videos?.length && (
+              <form className="rq-review rq-attach" onSubmit={e => { e.preventDefault(); act('attach', '', { youtube: yt, title: ytTitle }).then(() => { setYt(''); setYtTitle(''); }); }}>
+                <div><b>{cur.status === 'ready' ? 'Your video is ready' : 'Got the video already?'}</b>
+                  <p>{cur.status === 'ready' ? <>Claude sent the MP4 in your Shelfmark chat. Upload it to Prompt to Packet as <b>Unlisted</b>, then paste its link here. It goes straight onto {cur.module_title}.</> : <>Upload it to Prompt to Packet as <b>Unlisted</b> and paste its link here.</>}</p></div>
+                <label><span className="lbl">YouTube link</span><input type="url" inputMode="url" required value={yt} onChange={e => setYt(e.target.value)} placeholder="https://youtu.be/…" /></label>
+                <label><span className="lbl">Title on the page (optional)</span><input value={ytTitle} onChange={e => setYtTitle(e.target.value)} placeholder={`${cur.module_title}${cur.chapter ? ` · ${cur.chapter}` : ''}`} /></label>
+                <div className="rq-row"><button className="btn solid" type="submit" disabled={!yt.trim()}>Add to the module page</button></div>
+                {cur.status === 'ready' && <label className="rq-note"><span className="lbl">Or send it back</span>
+                  <textarea rows={3} placeholder="What should change in the video?" value={reply} onChange={e => setReply(e.target.value)} />
+                  <button type="button" className="btn" disabled={!reply.trim()} onClick={() => act('sendback', reply)}>Send back with these notes</button></label>}
+              </form>
+            )}
             {cur.kind === 'video' && cur.status === 'ready' && cur.videos?.length > 0 && (
               <div className="rq-review rq-vreview">
                 <div><b>Ready for you to watch</b><p>It's uploaded unlisted to Prompt to Packet. Publish it to put it on {cur.module_title}, or send it back with notes.</p></div>

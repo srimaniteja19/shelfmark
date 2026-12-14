@@ -633,3 +633,7 @@ html.focus-read .mast,html.focus-read footer.foot{opacity:.4}
 .rq-vids figcaption{padding:8px 10px;font:600 14px var(--disp);border-top:2px solid var(--ink)}
 .mv{max-width:none;margin:clamp(20px,3vw,36px) 0 clamp(20px,3vw,32px)}
 .mv-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
+.rq-attach{display:grid;gap:12px}
+.rq-attach>label{display:grid;gap:6px}
+.rq-attach input{min-height:44px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:500 15px var(--disp);padding:8px 12px}
+.rq-attach input:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
