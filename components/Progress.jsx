@@ -32,7 +32,8 @@ export function Resume() {
     <Link className="resume" href={bookPath(b) + (started && r.last ? `#ch-${r.last}` : '')} data-track={b.track} data-ink={b.ink}>
       <span dangerouslySetInnerHTML={{ __html: mini(b) }} style={{ display: 'contents' }} />
       <span><small>{started ? 'Continue reading' : 'Start here'} · {shelfmark(b)}</small><b>{b.title}</b><small className="w">{where}</small>
-        <div className="meter"><i style={{ width: pct(s, b) + '%' }}></i></div></span>
+        <div className="meter"><i style={{ width: pct(s, b) + '%' }}></i></div>
+        <span className="go">{started ? 'Continue' : 'Start reading'} <svg aria-hidden="true"><use href="#i-arrow" /></svg></span></span>
     </Link>
   );
 }

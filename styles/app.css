@@ -284,3 +284,19 @@ mark.hl[data-note]{text-decoration:underline dotted;text-decoration-thickness:2p
 .draft-banner b{font:700 13px var(--label);text-transform:uppercase;letter-spacing:.06em;background:#111;color:var(--yellow);padding:4px 8px}
 .draft-banner span{flex:1;font:600 15px var(--disp)}
 .acct .ac-links{margin:0 0 14px}.acct .ac-links a{color:var(--ink);font:700 12px var(--label);text-transform:uppercase;letter-spacing:.05em}
+
+/* library hero: compact, two even columns, continue card fills its side */
+.library .hero{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:stretch;gap:clamp(24px,4vw,56px);padding:clamp(28px,4vw,52px) var(--gut) clamp(24px,3vw,40px)}
+.library .hero>div:first-child{display:flex;flex-direction:column;justify-content:center}
+.library .hero h1{font-size:clamp(34px,4.2vw,60px);max-width:16ch}
+.library .hero .dek{margin-top:14px}
+.library .home-search{margin-top:22px}
+.library .resume{align-self:stretch;gap:clamp(18px,2.4vw,32px);padding:clamp(18px,2.4vw,28px);border-width:var(--bw);background:var(--t-tint);box-shadow:6px 6px 0 var(--ink)}
+.library .resume:hover{box-shadow:9px 9px 0 var(--ink);transform:translate(-3px,-3px)}
+.library .resume .mini{width:clamp(96px,9vw,132px)}
+.library .resume>span:last-child{display:grid;align-content:center;gap:4px;flex:1;min-width:0}
+.library .resume b{font-size:clamp(22px,2.3vw,34px);line-height:1;margin:6px 0 4px}
+.library .resume .meter{margin-top:10px;max-width:340px}
+.library .resume .go{margin-top:14px;justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:10px 14px;background:var(--ink);color:var(--paper);font:700 12px var(--label);text-transform:uppercase;letter-spacing:.05em}
+.library .resume .go svg{width:16px;height:16px}
+@media(max-width:900px){.library .hero{grid-template-columns:minmax(0,1fr)}}
