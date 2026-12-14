@@ -2,13 +2,25 @@
   "name": "shelfmark",
   "private": true,
   "type": "module",
-  "description": "Shelfmark: a personal study library. Static site plus Vercel functions for accounts and synced progress.",
+  "description": "Shelfmark: a personal study library of interactive lectures and courses. Next.js, with accounts and synced progress in Postgres.",
   "scripts": {
-    "dev": "node dev/server.mjs"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2"
+    "@fontsource-variable/jetbrains-mono": "^5.2.0",
+    "@fontsource-variable/space-grotesk": "^5.2.0",
+    "@fontsource/space-mono": "^5.2.0",
+    "@neondatabase/serverless": "^1.0.2",
+    "next": "^16.5.1",
+    "node-html-parser": "^7.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "pg": "^8.16.0"

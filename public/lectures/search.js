@@ -40,7 +40,7 @@ window.SM_PLATES = (() => {
   let vecP = null;
   function vectors(onProgress) {
     return vecP || (vecP = (async () => {
-      const r = await fetch('lectures/search-vectors.json');
+      const r = await fetch('/lectures/search-vectors.json');
       if (!r.ok) throw new Error('vectors');
       let txt;
       if (r.body && onProgress) {

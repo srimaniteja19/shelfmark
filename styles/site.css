@@ -15,8 +15,8 @@
 --green:var(--mint);--berry:var(--pink);--sun:var(--yellow);--teal:var(--cyan);
 --sd:var(--lime);--ai:var(--pink);--acc1:var(--yellow);--acc2:var(--violet);--acc3:var(--cyan);
 --t:var(--lime);--t-on:#111;--p1:var(--violet);--p2:var(--pink);
---disp:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;--read:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
---label:"Space Mono",ui-monospace,Menlo,monospace;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+--disp:"Space Grotesk Variable","Space Grotesk",ui-sans-serif,system-ui,sans-serif;--read:"Space Grotesk Variable","Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+--label:"Space Mono",ui-monospace,Menlo,monospace;--mono:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,Menlo,monospace;
 --ease:cubic-bezier(.2,.9,.3,1.2);--ease2:cubic-bezier(.16,1,.3,1);--gut:max(5vw,16px);--bw:3px}
 [data-track=sd]{--t:var(--lime);--t-on:#111;--p1:var(--violet);--p2:var(--pink)}
 [data-track=ai]{--t:var(--pink);--t-on:#111;--p1:var(--cyan);--p2:var(--yellow)}
@@ -67,7 +67,7 @@ html{scrollbar-color:var(--ink) transparent}
 .mast nav a[aria-current]{background:var(--t);color:var(--t-on);box-shadow:4px 4px 0 var(--ink);transform:translate(-2px,-2px)}
 .mast nav a[aria-current] i{background:var(--ink)}
 .mast nav .sm{display:none}
-@media(max-width:1180px){.mast nav .lg{display:none}.mast nav .sm{display:inline}}
+@media(max-width:1560px){.mast nav .lg{display:none}.mast nav .sm{display:inline}}
 .mast .tools,.mast .skins,.mast>.brand,.mast nav a{flex:none}
 
 /* buttons */

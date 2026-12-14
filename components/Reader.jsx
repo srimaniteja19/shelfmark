@@ -1,0 +1,89 @@
+'use client';
+// Brings a module page to life: tracks what you have read, keeps the running head current,
+// wires the copy buttons and the "finished" button, and starts the interactive plates.
+import { useEffect } from 'react';
+import { rec, save, getStore } from '@/lib/progress';
+import { takePending, landOn } from '@/lib/nav';
+
+const loaded = {}, platesFor = {};
+const loadScript = src => loaded[src] || (loaded[src] = new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete loaded[src]; no(); }; document.body.appendChild(s);
+}));
+const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+export default function Reader({ id, js, kit }) {
+  useEffect(() => {
+    const view = document.querySelector('.view[data-book]'), lec = document.getElementById('lec');
+    if (!view || !lec) return;
+    let alive = true, plates = null;
+    const r = rec(id);
+    const chs = [...lec.querySelectorAll('[data-ch]')];
+    r.seen = Date.now(); r.total = chs.length; save();
+
+    const sel = document.getElementById('rh-jump'), now = document.getElementById('rh-now'), rib = document.getElementById('rh-rib');
+    const jump = to => document.getElementById('ch-' + to)?.scrollIntoView({ behavior: smooth(), block: 'start' });
+    const onSel = () => jump(sel.value);
+    sel?.addEventListener('change', onSel);
+
+    const paint = () => {
+      const s = getStore().books[id] || r;
+      for (const ch of chs) { const cid = ch.id.slice(3); lec.querySelector(`li[data-for="${cid}"]`)?.classList.toggle('read', !!s.read?.[cid]); }
+      const fin = lec.querySelector('[data-finish]');
+      if (fin) fin.innerHTML = s.finished ? '<svg aria-hidden="true"><use href="#i-check"/></svg> Finished, mark as unread' : 'Mark this module as finished';
+    };
+    paint();
+
+    const onClick = async e => {
+      const to = e.target.closest('[data-to]');
+      if (to) { e.preventDefault(); jump(to.dataset.to); history.replaceState(null, '', '#ch-' + to.dataset.to); return; }
+      if (e.target.closest('[data-finish]')) { r.finished = !r.finished; r.fat = Date.now(); save(); paint(); return; }
+      const copy = e.target.closest('[data-copy]');
+      if (copy) {
+        const pre = copy.closest('.code')?.querySelector('pre');
+        try { await navigator.clipboard.writeText(pre.textContent); copy.textContent = 'Copied'; }
+        catch { const rg = document.createRange(); rg.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); copy.textContent = 'Selected, press copy'; }
+        setTimeout(() => { copy.textContent = 'Copy'; }, 1800);
+      }
+    };
+    lec.addEventListener('click', onClick);
+
+    const curIO = new IntersectionObserver(es => {
+      for (const e of es) if (e.isIntersecting) {
+        const ch = e.target, cid = ch.id.slice(3);
+        if (now) now.textContent = ch.dataset.title; if (sel) sel.value = cid;
+        if (r.last !== cid) { r.last = cid; r.lastTitle = ch.dataset.short || ch.dataset.title; r.lat = Date.now(); save(); }
+      }
+    }, { rootMargin: '-35% 0px -60% 0px' });
+    chs.forEach(ch => curIO.observe(ch));
+    const ends = chs.map(ch => { const s = document.createElement('div'); s.dataset.end = ch.id.slice(3); s.style.height = '1px'; ch.appendChild(s); return s; });
+    const endIO = new IntersectionObserver(es => {
+      for (const e of es) if (e.isIntersecting) { const cid = e.target.dataset.end; if (!r.read[cid]) { r.read[cid] = true; save(); paint(); } }
+    });
+    ends.forEach(s => endIO.observe(s));
+
+    const onScroll = () => {
+      const box = lec.getBoundingClientRect(), h = box.height - innerHeight;
+      rib?.style.setProperty('--p', Math.max(0, Math.min(1, -box.top / (h > 0 ? h : 1))).toFixed(4));
+    };
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+    (async () => {
+      if (js) {
+        try {
+          if (!platesFor[js]) { if (kit) await loadScript('/lectures/kit.js'); await loadScript(js); platesFor[js] = window.SM_PLATES; }
+          if (!alive) return;
+          plates = platesFor[js]; plates?.init(view);
+        } catch (e) { console.warn('plates failed', e); }
+      }
+      const p = takePending(id);
+      if (p && alive) setTimeout(() => landOn(p), 60);
+    })();
+
+    return () => {
+      alive = false; curIO.disconnect(); endIO.disconnect(); ends.forEach(s => s.remove());
+      removeEventListener('scroll', onScroll); lec.removeEventListener('click', onClick); sel?.removeEventListener('change', onSel);
+      plates?.stop?.();
+    };
+  }, [id, js, kit]);
+  return null;
+}

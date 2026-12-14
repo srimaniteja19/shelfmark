@@ -1,0 +1,52 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { COURSES, courseByHash, modulesOf, booksOf, bookFor, bookPath, mini } from '@/lib/catalog';
+import { StatusChip, Meter, DoneCount } from '@/components/Progress';
+
+export const dynamicParams = false;
+export const generateStaticParams = () => COURSES.map(c => ({ course: c.hash }));
+export async function generateMetadata({ params }) {
+  const c = courseByHash((await params).course);
+  return c ? { title: c.name, description: c.blurb } : {};
+}
+
+export default async function Course({ params }) {
+  const c = courseByHash((await params).course);
+  if (!c) notFound();
+  const mods = modulesOf(c), built = booksOf(c), lessons = mods.reduce((a, m) => a + m.lessons.length, 0);
+  const minutes = built.reduce((a, b) => a + b.minutes, 0), plates = built.reduce((a, b) => a + b.plates, 0);
+  return (
+    <div className="view course-page" data-track={c.key}>
+      <section className="ch-head">
+        <div>
+          <p className="lbl"><Link href="/library">Library</Link> · {mods.length} {mods.length === 1 ? 'module' : 'modules'}{lessons ? ` · ${lessons} lessons` : ''} · {plates} interactive plates</p>
+          <h1>{c.name}</h1><p className="dek">{c.blurb}</p>
+        </div>
+        <div className="ch-side">
+          <div className="ch-prog"><b><DoneCount course={c.key} /><small>/{built.length}</small></b><span className="lbl">modules finished · about {Math.round(minutes / 60)} h</span></div>
+          {c.credit
+            ? <p className="credit">Syllabus follows <a href={c.credit.url} target="_blank" rel="noopener">{c.credit.title}</a> by {c.credit.name}. The text, examples and plates here are written fresh; each module links to his original articles for further reading.</p>
+            : <p className="credit">An original Shelfmark course: long-form lectures with interactive plates, exercises and further reading.</p>}
+        </div>
+      </section>
+      <div className="ch-body">{c.parts.map((p, pi) => (
+        <section className="cpart" key={pi}><h2><span className="lbl">Part {pi + 1}</span>{p.name}</h2>
+          {p.modules.map(m => {
+            const b = bookFor(c, m.no);
+            return (
+              <article className={'mod' + (b ? ' ready' : '')} data-ink={b?.ink} key={m.no}>
+                <span className="mno">{c.code} {String(m.no).padStart(2, '0')}</span>
+                {b ? <Link href={bookPath(b)} className="mcov" aria-label={`Open ${m.title}`} dangerouslySetInnerHTML={{ __html: mini(b) }} /> : <span className="mcov"><span className="ghost"></span></span>}
+                <div className="mtxt"><h3>{b ? <Link href={bookPath(b)}>{m.title}</Link> : m.title}</h3><p>{m.short}</p>
+                  {m.lessons.length > 0 && <details><summary>{m.lessons.length} lessons in the original series</summary><ol>{m.lessons.map(([n, t, slug]) => (
+                    <li key={n}><span className="lbl">{n}</span><span>{t}</span><a href={`${c.credit.base}${slug}.htm`} target="_blank" rel="noopener" aria-label={`Read ${t} on kirupa.com`}>kirupa.com ↗</a></li>))}</ol></details>}
+                </div>
+                <div className="mside">{b ? <><StatusChip id={b.id} /><Meter id={b.id} /><span className="lbl">{b.parts} parts · {b.plates} plates · {b.minutes} min</span></> : <span className="chip todo">Not yet written</span>}</div>
+              </article>
+            );
+          })}
+        </section>))}
+      </div>
+    </div>
+  );
+}
