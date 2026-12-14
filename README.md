@@ -11,12 +11,30 @@ A private study library of long-form, interactive courses, styled like a cut-and
 
 ## Stack
 
-- **Next.js (App Router)**. Every module page is prerendered at build time from `content/lectures/<id>.html`, so pages are static and fast. Interactive bits (progress, search, account, themes, plates) are small client components.
-- **Routes**: `/` (public homepage), `/login`, `/library`, `/courses/<course>`, `/courses/<course>/<module>`. Old `/#hash` links redirect to the new paths.
-- **Sign-in**: `proxy.js` checks a signed session cookie (HMAC) on every request, with no database call, and sends signed-out visitors to `/login`. That covers pages, the plates scripts in `public/lectures/` and `/search-index.json`.
-- **Accounts and progress**: `app/api/auth/[action]` (signup, login, logout, me) and `app/api/progress` (GET, and PUT that merges devices). Passwords are scrypt hashes; sessions live in Postgres (only a SHA-256 of the token is stored) and the cookie is HttpOnly and SameSite=Lax. Failed logins are rate-limited.
-- **Database**: any Postgres via `DATABASE_URL` (Neon on Vercel). Tables are created on first use; `db/schema.sql` has the same SQL.
-- **Fonts**: self-hosted through Fontsource (Space Grotesk, Space Mono, JetBrains Mono).
+- **Next.js (App Router)** on Vercel, **Postgres** (Neon) for everything: accounts, reading progress and all content. The repo holds code only.
+- **Content in the database**:
+  - `courses`: name, code, blurb, credit, parts and module outline.
+  - `modules`: metadata, cover art, the source HTML, the processed HTML the reader shows, chapters, search passages and the plates script.
+  - `assets`: shared files such as `lectures/kit.js` and `lectures/search-vectors.json`.
+  HTML is processed once when it is written (`lib/process.js`), not on every request.
+- **Pages** read from the database and are cached (ISR). Writing content through the admin API refreshes them straight away; otherwise they refresh hourly.
+- **Routes**: `/` (public homepage), `/login`, `/library`, `/courses/<course>`, `/courses/<course>/<module>`. `/lectures/<file>` serves plates scripts and assets from the database. Old `/#hash` links redirect.
+- **Sign-in**: `proxy.js` checks a signed session cookie on every request (no database call) and sends signed-out visitors to `/login`. That covers pages, plates scripts and `/search-index.json`.
+- **Accounts and progress**: `app/api/auth/[action]` and `app/api/progress` (merges devices). Passwords are scrypt hashes; sessions are stored hashed; failed logins are rate-limited.
+
+## Content admin API
+
+`/api/admin/content`, with `Authorization: Bearer <ADMIN_TOKEN>`:
+
+- `GET`: the catalogue.
+- `GET ?module=<id>`: one module, including its source HTML and plates script.
+- `POST { courses?, modules?, assets?, remove? }`: create or update; pages refresh immediately.
+
+Field lists are at the top of `app/api/admin/content/route.js`. This is how new courses get added without touching the repo.
+
+## First load (seed)
+
+`db/seed.json` holds the content that used to live in files. `npm run build` runs `db/seed.mjs` first, which loads it into Postgres once (it records the version in `meta`) and does nothing afterwards. After the first deploy has loaded it, the seed file is removed from the repo.
 
 ## Environment variables
 
@@ -26,6 +44,7 @@ A private study library of long-form, interactive courses, styled like a cut-and
 | `AUTH_SECRET` | Recommended | Signs session cookies. Any long random string (`openssl rand -base64 32`). Without it, a key derived from `DATABASE_URL` is used. |
 | `SIGNUP_CODE` | Recommended | If set, creating an account needs this invite code. |
 | `SIGNUP` | Optional | `closed` turns sign-ups off (sign-in still works). |
+| `ADMIN_TOKEN` | For the admin API | A long random string (24+ characters). Without it the admin API is off. |
 
 ## Run locally
 
@@ -41,5 +60,4 @@ Vercel builds it as a Next.js app (`vercel.json` sets the framework). Connect Ne
 
 ## Adding content
 
-- New module: `content/lectures/<id>.html` (the text), `public/lectures/<id>.js` (its plates), then a `BOOKS` entry and an `ART` cover in `lib/catalog.js`, and the module in its course's `parts`.
-- New course: an entry in `COURSES` in `lib/catalog.js` and a `[data-track=<key>]` colour rule in `styles/site.css`.
+Through the admin API: POST a course (with its parts outline) and its modules. Each module's `source_html` uses the lecture format: `section.chapter[data-ch]` parts, `figure.plate` boxes with `[data-plate]`, and an optional `plates_js` defining `window.SM_PLATES`. Courses with a `credit` load `lectures/kit.js` before their plates. New course colours need a `[data-track=<key>]` rule in `styles/site.css`.

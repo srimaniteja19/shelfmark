@@ -1,16 +1,17 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { COURSES, courseByHash, modulesOf, booksOf, bookFor, bookPath, mini } from '@/lib/catalog';
+import { getCatalog } from '@/lib/content';
 import { StatusChip, Meter, DoneCount } from '@/components/Progress';
 
-export const dynamicParams = false;
-export const generateStaticParams = () => COURSES.map(c => ({ course: c.hash }));
+export const revalidate = 3600;
+export const generateStaticParams = () => [];
 export async function generateMetadata({ params }) {
-  const c = courseByHash((await params).course);
+  const c = (await getCatalog()).courseByHash((await params).course);
   return c ? { title: c.name, description: c.blurb } : {};
 }
 
 export default async function Course({ params }) {
+  const { courseByHash, modulesOf, booksOf, bookFor, bookPath, mini } = await getCatalog();
   const c = courseByHash((await params).course);
   if (!c) notFound();
   const mods = modulesOf(c), built = booksOf(c), lessons = mods.reduce((a, m) => a + m.lessons.length, 0);

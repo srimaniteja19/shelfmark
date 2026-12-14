@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { COURSES } from '@/lib/catalog';
+import { useCatalog } from './Catalog';
 import { startSync } from '@/lib/progress';
 import Skins from './Skins';
 import Account from './Account';
@@ -10,7 +10,7 @@ import Account from './Account';
 export const openSearch = () => window.dispatchEvent(new Event('sm:search'));
 
 export default function Masthead() {
-  const path = usePathname();
+  const path = usePathname(), { COURSES } = useCatalog();
   useEffect(() => { startSync(); }, []);
   return (
     <header className="mast">

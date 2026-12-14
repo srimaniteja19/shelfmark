@@ -5,7 +5,7 @@
   "description": "Shelfmark: a personal study library of interactive lectures and courses. Next.js, with accounts and synced progress in Postgres.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node db/seed.mjs && next build",
     "start": "next start"
   },
   "engines": {

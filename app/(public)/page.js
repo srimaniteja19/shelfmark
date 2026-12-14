@@ -1,9 +1,12 @@
 import Link from 'next/link';
-import { BOOKS, COURSES } from '@/lib/catalog';
+import { getCatalog } from '@/lib/content';
 
 export const metadata = { title: { absolute: 'Shelfmark: a study library you read, play with and finish' } };
 
-export default function Home() {
+export const revalidate = 3600;
+
+export default async function Home() {
+  const { BOOKS, COURSES } = await getCatalog();
   const hours = Math.round(BOOKS.reduce((a, b) => a + b.minutes, 0) / 60);
   const plates = BOOKS.reduce((a, b) => a + b.plates, 0);
   return (

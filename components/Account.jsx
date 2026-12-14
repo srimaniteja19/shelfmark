@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { BOOKS, COURSES } from '@/lib/catalog';
+import { useCatalog } from './Catalog';
 import { useSync, useStore, push, signOut } from '@/lib/progress';
 
 const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 10 ? 'just now' : s < 60 ? s + ' seconds ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; };
 
 export default function Account() {
-  const S = useSync(), store = useStore();
+  const S = useSync(), store = useStore(), { BOOKS } = useCatalog();
   const [open, setOpen] = useState(false);
   const box = useRef(null), back = useRef(null);
   const label = !S.user ? 'Account' : S.state === 'error' ? 'Offline' : S.state === 'syncing' ? 'Syncing' : 'Synced';

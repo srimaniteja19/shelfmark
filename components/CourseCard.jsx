@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { booksOf, modulesOf, bookPath, coursePath, mini, shelfmark } from '@/lib/catalog';
 import { DoneCount } from './Progress';
 
 const arrow = <svg aria-hidden="true"><use href="#i-arrow" /></svg>;
-const Mini = ({ b }) => <span dangerouslySetInnerHTML={{ __html: mini(b) }} style={{ display: 'contents' }} />;
+const Mini = ({ b, mini }) => <span dangerouslySetInnerHTML={{ __html: mini(b) }} style={{ display: 'contents' }} />;
 
-export default function CourseCard({ c }) {
+export default function CourseCard({ c, cat }) {
+  const { booksOf, modulesOf, bookPath, coursePath, mini, shelfmark } = cat;
   const mods = modulesOf(c), built = booksOf(c), lessons = mods.reduce((a, m) => a + m.lessons.length, 0), first = built[0];
   const minutes = built.reduce((a, b) => a + b.minutes, 0);
   return (
@@ -15,7 +15,7 @@ export default function CourseCard({ c }) {
         <h3>{c.name}</h3><p>{c.blurb}</p>
       </Link>
       <div className="cc-bot">
-        <div className="cc-covers">{built.slice(0, 5).map(b => <Mini key={b.id} b={b} />)}</div>
+        <div className="cc-covers">{built.slice(0, 5).map(b => <Mini key={b.id} b={b} mini={mini} />)}</div>
         <div className="cc-meta">
           <span className="lbl">{built.length} {built.length === 1 ? 'module' : 'modules'} · <DoneCount course={c.key} /> finished</span>
           <span className="cc-acts"><Link className="btn solid" href={coursePath(c)}>Open the course {arrow}</Link>{first && <Link className="btn" href={bookPath(first)}>Start {shelfmark(first)}</Link>}</span>

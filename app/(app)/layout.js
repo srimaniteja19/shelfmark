@@ -2,9 +2,12 @@ import Link from 'next/link';
 import Masthead from '@/components/Masthead';
 import Search from '@/components/Search';
 import HashRedirect from '@/components/HashRedirect';
+import { CatalogProvider } from '@/components/Catalog';
+import { getCatalogData } from '@/lib/content';
 
-export default function AppLayout({ children }) {
-  return (<>
+export default async function AppLayout({ children }) {
+  const data = await getCatalogData();
+  return (<CatalogProvider data={data}>
     <Masthead />
     <main id="view">{children}</main>
     <footer className="foot">
@@ -13,5 +16,5 @@ export default function AppLayout({ children }) {
     </footer>
     <Search />
     <HashRedirect />
-  </>);
+  </CatalogProvider>);
 }

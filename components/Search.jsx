@@ -2,13 +2,14 @@
 // Search every module, ranked with BM25. The index loads the first time the box opens.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { BOOKS, bookById, bookPath, mini, shelfmark, esc } from '@/lib/catalog';
+import { esc } from '@/lib/catalog';
+import { useCatalog } from './Catalog';
 import { setPending, landOn } from '@/lib/nav';
 
 const stem = w => w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w;
 const toks = s => (s.toLowerCase().match(/[a-z0-9]+/g) || []);
 let idxP = null;
-function buildIndex() {
+function buildIndex(bookById) {
   return idxP || (idxP = fetch('/search-index.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(({ books, units: raw }) => {
     const df = {}; let len = 0;
     const units = raw.map(([bi, ch, n, isHead, head, text]) => {
@@ -50,7 +51,7 @@ function snippet(text, q) {
 }
 
 export default function Search() {
-  const router = useRouter(), path = usePathname();
+  const router = useRouter(), path = usePathname(), { BOOKS, bookById, bookPath, mini, shelfmark } = useCatalog();
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [res, setRes] = useState([]), [sel, setSel] = useState(0), [note, setNote] = useState('');
   const input = useRef(null), list = useRef(null), back = useRef(null);
 
@@ -58,8 +59,8 @@ export default function Search() {
     back.current = document.activeElement; setOpen(true);
     setTimeout(() => { input.current?.focus(); input.current?.select(); }, 0);
     setNote('Indexing…');
-    buildIndex().then(I => setNote(`${I.N.toLocaleString('en-US')} passages in ${BOOKS.length} modules`)).catch(() => setNote('The index could not be loaded.'));
-  }, []);
+    buildIndex(bookById).then(I => setNote(`${I.N.toLocaleString('en-US')} passages in ${BOOKS.length} modules`)).catch(() => setNote('The index could not be loaded.'));
+  }, [bookById, BOOKS.length]);
   const hide = useCallback(() => { setOpen(false); back.current?.focus?.(); }, []);
 
   useEffect(() => {
@@ -75,10 +76,10 @@ export default function Search() {
     if (!open) return;
     const t = setTimeout(async () => {
       if (!q.trim()) { setRes([]); return; }
-      try { setRes(rank(await buildIndex(), q)); setSel(0); } catch {}
+      try { setRes(rank(await buildIndex(bookById), q)); setSel(0); } catch {}
     }, 90);
     return () => clearTimeout(t);
-  }, [q, open]);
+  }, [q, open, bookById]);
   useEffect(() => { list.current?.querySelectorAll('button')[sel]?.scrollIntoView({ block: 'nearest' }); }, [sel]);
 
   const go = i => {
