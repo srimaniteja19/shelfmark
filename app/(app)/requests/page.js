@@ -1,3 +1,2 @@
-import RequestsView from '@/components/RequestsView';
-export const metadata = { title: 'Requests' };
-export default function RequestsPage() { return <div className="view course-page requests-page" data-track="courses"><RequestsView /></div>; }
+import { redirect } from 'next/navigation';
+export default function OldRequests() { redirect('/library/requests'); }

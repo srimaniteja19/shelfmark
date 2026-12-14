@@ -110,7 +110,7 @@ export default function Search() {
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library/progress'); }}><i></i>Your progress</button>
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/paths'); }}><i></i>Learning paths</button>
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/notes'); }}><i></i>My notes</button>
-              {S.user?.admin && <button type="button" data-track="courses" onClick={() => { hide(); router.push('/requests'); }}><i></i>Requests</button>}
+              {S.user?.admin && <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library/requests'); }}><i></i>Requests</button>}
             </div></li>
             <li className="empty">Or type a word or phrase. Try <b>outbox</b>, <b>TTL</b>, <b>Huffman</b>, <b>cosine</b> or <b>canary</b>.</li></>
             : res.length ? res.map((u, i) => (

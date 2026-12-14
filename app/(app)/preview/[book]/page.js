@@ -18,7 +18,7 @@ export default async function Preview({ params }) {
     <div className="draft-banner" role="note">
       <b>{b.status === 'draft' ? 'Draft preview' : 'Published module'}</b>
       <span>{b.status === 'draft' ? 'Only you can see this. Publish it or send it back from your requests.' : 'This module is already live.'}</span>
-      <Link className="btn" href="/requests">Back to requests</Link>
+      <Link className="btn" href="/library/requests">Back to requests</Link>
     </div>
   );
   return <BookView b={b} c={cat.courseOf(b)} m={m} cat={cat} preview={banner} />;
