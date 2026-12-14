@@ -17,7 +17,7 @@
 .cover .art{background:var(--paper);color:var(--ink);border:var(--bw) solid #111;box-shadow:10px 10px 0 #111;padding:clamp(16px,2.4vw,28px);transform:rotate(1.5deg)}
 .cover .cb{padding-block:16px}
 .cover .cb .brand{font-size:18px}
-.cover .cb .brand svg{width:30px;height:30px}
+.cover .cb .brand svg{width:13px;height:19px}
 .cover .cb .btn{background:var(--white);color:#111;border-color:var(--white);box-shadow:4px 4px 0 var(--t)}
 .cover .cb .btn.solid{background:var(--t);color:var(--t-on);border-color:var(--t)}
 .cover .cb .btn:hover{box-shadow:6px 6px 0 var(--t)}
