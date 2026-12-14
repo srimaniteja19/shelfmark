@@ -39,9 +39,9 @@ A private study library of long-form, interactive courses, styled like a cut-and
 
 Field lists are at the top of `app/api/admin/content/route.js`. This is how new courses get added without touching the repo.
 
-## First load (seed)
+## Seeding a new database
 
-`db/seed.json` holds the content that used to live in files. `npm run build` runs `db/seed.mjs` first, which loads it into Postgres once (it records the version in `meta`) and does nothing afterwards. After the first deploy has loaded it, the seed file is removed from the repo.
+`npm run build` runs `db/seed.mjs` first. If a `db/seed.json` is present (same shape as the admin API's POST body, plus a `version`), it loads it into Postgres once. The repo ships without one: the content already lives in the production database.
 
 ## Environment variables
 
