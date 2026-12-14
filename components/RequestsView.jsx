@@ -89,7 +89,7 @@ export default function RequestsView() {
               <p className="hint">Describe the course or module: a link to follow, a transcript, a topic and how deep to go. Claude builds it as a draft you review before anyone else sees it.</p>
               <textarea rows={8} value={body} onChange={e => setBody(e.target.value)} autoFocus placeholder={'Examples:\n· Next course: https://www.kirupa.com/…, same approach as AI Fundamentals.\n· Add a module on caching to System Design.\n· Turn this transcript into a lecture: …'} />
             </> : <>
-              <p className="hint">Claude scripts, animates and narrates an explainer for the module and sends you the MP4 in your Shelfmark chat. You upload it to Prompt to Packet as Unlisted and paste the link here; it goes onto the module page.</p>
+              <p className="hint">Claude scripts, animates and narrates an explainer in Shelfmark's own design and sends you the MP4 in your Shelfmark chat. You upload it to Prompt to Packet as Unlisted and paste the link here; it goes onto the module page.</p>
               <div className="rq-fields">
                 <label><span className="lbl">Module</span>
                   <select value={mod} onChange={e => { setMod(e.target.value); setChapter(''); }} required>
