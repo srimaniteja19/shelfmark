@@ -20,6 +20,7 @@ export async function POST(req, { params }) {
 
     if (b.action === 'publish') {
       await q(`update modules set status = 'published', updated_at = now() where request_id = $1`, [id]);
+      await q(`update videos set status = 'published', updated_at = now() where request_id = $1`, [id]);
       await q(`update courses set status = 'published', updated_at = now() where status = 'draft' and key in (select course from modules where request_id = $1)`, [id]);
       await q(`update requests set status = 'published', messages = messages || $2::jsonb, updated_at = now() where id = $1`, [id, msg('you', comment || 'Published.')]);
       revalidatePath('/', 'layout');

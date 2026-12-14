@@ -75,7 +75,7 @@ function Fan({ books, mini, bookPath, course, max = 6 }) {
     <div className="fan" style={{ '--n': n }}>
       {shown.map((b, i) => (
         <ViewTransition key={b.id} name={`book-${b.id}`} share="morph" default="none">
-          <Link href={bookPath(b)} className="fan-card" style={{ '--i': i, '--mid': (n - 1) / 2 }} aria-label={b.title} dangerouslySetInnerHTML={{ __html: mini(b) }} />
+          <Link href={bookPath(b)} className={'fan-card' + (b.video ? ' has-video' : '')} style={{ '--i': i, '--mid': (n - 1) / 2 }} aria-label={b.title + (b.video ? ', has a video' : '')} dangerouslySetInnerHTML={{ __html: mini(b) }} />
         </ViewTransition>
       ))}
       {more > 0 && <Link href={course} className="fan-more" aria-label={`${more} more modules`}>+{more}<small>more</small></Link>}

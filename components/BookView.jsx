@@ -6,9 +6,10 @@ import Highlighter from './Highlighter';
 import ReadingSettings from './ReadingSettings';
 import ProgressRail from './ProgressRail';
 import Crumbs from './Crumbs';
+import { ModuleVideos } from './Video';
 
 // A module page: cover, running head, the lecture and its plates. Used by the reader and by draft previews.
-export default function BookView({ b, c, m, cat, preview = null }) {
+export default function BookView({ b, c, m, cat, preview = null, videos = [] }) {
   const { bookPath, coursePath, booksOf, mini, shelfmark, colo } = cat;
   const L = { html: m.html, coverArt: m.cover_art, chapters: m.chapters };
   const list = booksOf(c), i = list.indexOf(b), prev = list[i - 1], next = list[i + 1];
@@ -31,6 +32,7 @@ export default function BookView({ b, c, m, cat, preview = null }) {
           <CoverActions id={b.id} />
         </div>
       </section></ViewTransition>
+      <ModuleVideos videos={videos} moduleId={b.id} />
       <div className="runhead"><div className="in"><Link className="rh-course" href={coursePath(c)} title={`Back to ${c.name}`} aria-label={`Back to ${c.name}`}><svg aria-hidden="true"><use href="#i-back" /></svg>{c.code}</Link><span className="ttl">{b.title}</span><span className="now" id="rh-now"></span><span className="left" id="rh-left" aria-live="off"></span><ReadingSettings />
         <label><span hidden>Jump to a part</span><select id="rh-jump" aria-label="Jump to a part" defaultValue={L.chapters[0]?.id}>{L.chapters.map(ch => <option key={ch.id} value={ch.id}>{ch.short}</option>)}</select></label></div>
         <div className="ribbon" id="rh-rib"></div></div>

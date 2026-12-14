@@ -3,7 +3,7 @@
 //
 //   GET  /api/admin/content                 -> the catalogue (courses and module metadata)
 //   GET  /api/admin/content?module=<id>     -> one module, with its source HTML and plates script
-//   POST /api/admin/content  { courses?: [...], modules?: [...], assets?: [...], paths?: [...], remove?: { modules?: [ids], courses?: [keys], paths?: [keys] } }
+//   POST /api/admin/content  { courses?: [...], modules?: [...], assets?: [...], paths?: [...], videos?: [...], remove?: { modules?: [ids], courses?: [keys], paths?: [keys] } }
 //
 // course: { key, hash, code, name, blurb, credit?, parts: [{ name, modules: [{ no, title, short, lessons: [] }] }], position, status?: 'draft' | 'published' }
 // module: { id, course, no, ink, title, short, sub, plates, minutes, added, cover_svg, source_html, plates_js?, status?: 'draft' | 'published', request_id? }
@@ -50,7 +50,7 @@ export async function POST(req) {
     await ensureSchema();
     const body = await req.json().catch(() => null);
     if (!body) return json({ error: 'Send JSON.' }, 400);
-    const { courses = [], modules = [], assets = [], paths = [], remove = {} } = body;
+    const { courses = [], modules = [], assets = [], paths = [], videos = [], remove = {} } = body;
 
     for (const c of courses) {
       if (!ID.test(c.key || '') || !ID.test(c.hash || '') || !c.name || !c.code) return json({ error: `Course needs key, hash, code and name: ${c.key}` }, 400);
@@ -76,11 +76,20 @@ export async function POST(req) {
       if (!ID.test(p.key || '') || !p.name || !Array.isArray(p.modules)) return json({ error: `Path needs key, name and modules: ${p.key}` }, 400);
       await q(UPSERT.path, pathParams(p));
     }
+    // videos: { module_id, youtube_id, title, chapter?, seconds?, request_id?, status? }. A request's videos are replaced as a set.
+    const vreq = new Set(videos.map(v => v.request_id).filter(Boolean));
+    for (const rid of vreq) await q(`delete from videos where request_id = $1`, [rid]);
+    for (const v of videos) {
+      if (!/^[\w-]{11}$/.test(v.youtube_id || '') || !v.module_id || !v.title) return json({ error: `Video needs module_id, title and an 11-character youtube_id: ${v.title}` }, 400);
+      await q(`insert into videos(module_id, request_id, chapter, title, youtube_id, seconds, status) values ($1,$2,$3,$4,$5,$6,$7)`,
+        [v.module_id, v.request_id || null, v.chapter || null, v.title, v.youtube_id, v.seconds | 0, v.status === 'published' ? 'published' : 'draft']);
+    }
+    for (const id of remove.videos || []) await q(`delete from videos where id = $1`, [id]);
     for (const key of remove.paths || []) await q(`delete from paths where key = $1`, [key]);
     for (const id of remove.modules || []) await q(`delete from modules where id = $1`, [id]);
     for (const key of remove.courses || []) await q(`delete from courses where key = $1`, [key]);
 
     revalidatePath('/', 'layout');
-    return json({ ok: true, courses: courses.map(c => c.key), paths: paths.map(p => p.key), modules: written, assets: assets.map(a => a.path), removed: remove });
+    return json({ ok: true, courses: courses.map(c => c.key), paths: paths.map(p => p.key), modules: written, videos: videos.length, assets: assets.map(a => a.path), removed: remove });
   } catch (e) { return fail(e); }
 }

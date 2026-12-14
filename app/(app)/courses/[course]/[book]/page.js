@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { getCatalog, getModule } from '@/lib/content';
+import { getCatalog, getModule, getModuleVideos } from '@/lib/content';
 import BookView from '@/components/BookView';
 
 export const revalidate = 3600;
@@ -17,5 +17,5 @@ export default async function Book({ params }) {
   if (!b || !c || courseOf(b) !== c) notFound();
   const m = await getModule(b.id);
   if (!m) notFound();
-  return <BookView b={b} c={c} m={m} cat={cat} />;
+  return <BookView b={b} c={c} m={m} cat={cat} videos={await getModuleVideos(b.id)} />;
 }

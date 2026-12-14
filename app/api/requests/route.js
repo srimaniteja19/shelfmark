@@ -25,7 +25,15 @@ export async function POST(req) {
   try {
     const [user, no] = await owner(req, true); if (no) return no;
     const b = await req.json().catch(() => ({}));
-    const body = String(b.body || '').trim().slice(0, 8000);
+    let body = String(b.body || '').trim().slice(0, 8000);
+    if (b.kind === 'video') {
+      const [m] = await q(`select id, title from modules where id = $1`, [String(b.module_id || '')]);
+      if (!m) return json({ error: 'Pick the module the video is for.' }, 400);
+      const chapter = b.chapter ? String(b.chapter).slice(0, 80) : null, length = ['short', 'overview', 'deep'].includes(b.length) ? b.length : 'overview';
+      if (!body) body = `Video explainer for ${m.title}${chapter ? ` (${chapter})` : ''}.`;
+      const [r] = await q(`insert into requests(user_id, body, kind, module_id, chapter, length) values ($1, $2, 'video', $3, $4, $5) returning id`, [user.id, body, m.id, chapter, length]);
+      return json({ id: r.id }, 201);
+    }
     if (body.length < 5) return json({ error: 'Describe what you want built.' }, 400);
     const [r] = await q(`insert into requests(user_id, body) values ($1, $2) returning id`, [user.id, body]);
     return json({ id: r.id }, 201);

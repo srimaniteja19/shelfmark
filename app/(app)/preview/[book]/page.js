@@ -1,7 +1,7 @@
 // A draft module, before it is published. Only the library owner can open it.
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getCatalog, getModule } from '@/lib/content';
+import { getCatalog, getModule, getModuleVideos } from '@/lib/content';
 import { userFromCookies, isAdmin } from '@/lib/server/auth';
 import BookView from '@/components/BookView';
 
@@ -21,5 +21,5 @@ export default async function Preview({ params }) {
       <Link className="btn" href="/library/requests">Back to requests</Link>
     </div>
   );
-  return <BookView b={b} c={cat.courseOf(b)} m={m} cat={cat} preview={banner} />;
+  return <BookView b={b} c={cat.courseOf(b)} m={m} cat={cat} preview={banner} videos={await getModuleVideos(b.id, true)} />;
 }
