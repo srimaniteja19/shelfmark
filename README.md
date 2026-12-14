@@ -5,7 +5,7 @@ A personal study library of long-form, interactive lectures, styled like a cut-a
 - **System Design** and **AI Engineering** tracks: standalone lectures (compression, events, deploys, workflows, Kafka vs RabbitMQ, search, embeddings).
 - **Courses**: full multi-module courses.
   - *AI Fundamentals*: 18 modules, following the syllabus of Kirupa Chinnathambi's [AI Fundamentals](https://www.kirupa.com/ai_fundamentals/index.htm) series.
-  - *Communication*: following his [Communication](https://www.kirupa.com/communication/index.htm) series (in progress).
+  - *Communication*: following his [Communication](https://www.kirupa.com/communication/index.htm) series.
 
 Course text, examples and interactive plates are written fresh; each module links to the original articles.
 

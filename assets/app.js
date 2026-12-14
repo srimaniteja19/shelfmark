@@ -189,7 +189,13 @@ const BOOKS = [
     short: 'Stories, charts, demos, skeptics, listening',
     sub: 'Narrative design, storytelling with data, demos that land, presenting to skeptics, and listening.',
     parts: 6, plates: 6, minutes: 50, added: '14 Dec 2026',
-    src: 'lectures/cm-presence.html', js: 'lectures/cm-presence.js' }
+    src: 'lectures/cm-presence.html', js: 'lectures/cm-presence.js' },
+  { id: 'cm-scale', ink: 'yellow', track: 'cm', no: 4,
+    title: 'Communicating at scale',
+    short: 'Crisis updates and writing in public',
+    sub: 'Communicating during an incident, from first notice to postmortem, and writing in public, plus a wrap-up of the whole course.',
+    parts: 4, plates: 3, minutes: 35, added: '14 Dec 2026',
+    src: 'lectures/cm-scale.html', js: 'lectures/cm-scale.js' }
 ];
 
 /* each book prints in its own risograph ink; new books take the next ink in the ring */
@@ -252,6 +258,9 @@ const ART = {
     return o + `<path d="M74 75h16" stroke="${K}" stroke-width="4"/><path d="M86 68l8 7-8 7" fill="none" stroke="${K}" stroke-width="4"/>`; },
   landscape: () => { const P = [[30, 110, 7, W], [70, 88, 10, A], [120, 64, 14, B], [168, 38, 19, K]]; let o = `<path d="M18 130H190M18 130V14" stroke="${K}" stroke-width="3"/>`;
     P.forEach(([x, y, r, f]) => o += `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${K}" stroke-width="2.5"/>`); return o; },
+  'cm-scale': () => { let o = `<path d="M12 80H192" stroke="${K}" stroke-width="4"/><rect x="12" y="68" width="150" height="24" fill="${W}" stroke="${K}" stroke-width="2.5"/>`;
+    for (let i = 0; i < 6; i++) { const x = 22 + i * 28; o += `<path d="M${x} 80V110" stroke="${K}" stroke-width="2.5"/><rect x="${x - 9}" y="106" width="18" height="14" fill="${A}" stroke="${K}" stroke-width="2"/>`; }
+    return o + `<circle cx="176" cy="40" r="16" fill="${B === K ? W : B}" stroke="${K}" stroke-width="3"/><path d="M176 30v12M176 48v1" stroke="${K}" stroke-width="4" stroke-linecap="round"/>`; },
   'cm-presence': () => { const G = [[96, 90, 84, 80, 76], [92, 86, 80, 72, 62]]; let o = `<path d="M14 120H190M14 120V16" stroke="${K}" stroke-width="3"/>`;
     o += `<path d="M20 100L60 92L100 84L140 76L180 68" fill="none" stroke="${K}" stroke-width="2" opacity=".35"/><path d="M20 106L60 100L100 98L140 94L180 92" fill="none" stroke="${K}" stroke-width="2" opacity=".35"/>`;
     return o + `<path d="M20 50L60 44L100 46L120 70L150 92L180 104" fill="none" stroke="${A}" stroke-width="6"/><path d="M110 20V118" stroke="${K}" stroke-width="2" stroke-dasharray="4 4"/>`; },

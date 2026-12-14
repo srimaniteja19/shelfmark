@@ -1,0 +1,149 @@
+<div class="cover-art" data-plate="cover" aria-label="A timeline of incident updates arriving at a steady rhythm"></div>
+
+<section class="chapter" id="ch-overview" data-ch data-num="Intro" data-title="Module overview" data-short="Overview">
+  <div class="open">
+    <div>
+      <p class="lead">The last module is about communication when the audience is large and the stakes are high: during an incident, when customers, colleagues and sometimes the press are all watching; and when you write in public, where anyone can read what you say and it stays findable for years. Both reward the same habits as everything earlier in the course, applied with more care: say what you know, say it early, say it plainly, and keep your promises.</p>
+      <h3 style="font-size:24px;margin:1.6em 0 .5em">What you will be able to do afterwards</h3>
+      <ul>
+        <li>Write incident updates that are fast, honest and useful, at a steady rhythm.</li>
+        <li>Run the communication side of an incident, from first notice to postmortem.</li>
+        <li>Write in public in a way that builds trust and avoids the common mistakes.</li>
+        <li>Check a public post before it ships.</li>
+      </ul>
+    </div>
+    <nav class="toc" data-toc aria-label="Contents"></nav>
+  </div>
+  <div class="col">
+    <h3>Roadmap</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Topic</th><th>Core idea</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Communicating in a crisis</td><td>Be first, be right, be credible, and keep updating</td></tr>
+        <tr><td>2</td><td>Writing in public</td><td>Share what you learn; check before you post</td></tr>
+        <tr><td>3</td><td>Review quiz</td><td>Check what stuck</td></tr>
+        <tr><td>4</td><td>Course wrap-up</td><td>The habits that tie it all together</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="chapter" id="ch-p1" data-ch data-num="1" data-title="Communicating in a crisis" data-short="Part 1 · Crisis">
+  <header class="opener"><div class="in"><span class="pt">1</span><div><h2>Communicating in a crisis</h2>
+    <p>During an outage, a breach or a bad bug, silence is filled with rumour. Communication is part of the response, not something to do after it.</p>
+    <p class="orig">Original series: lesson 16, Communicating in a Crisis</p></div></div></header>
+  <div class="col">
+    <p>The US Centers for Disease Control's guidance on crisis and emergency risk communication sums up the principles in six phrases: <strong>be first, be right, be credible, express empathy, promote action, show respect</strong>. They were written for public-health emergencies, and they fit a software incident just as well.</p>
+    <ul>
+      <li><strong>Be first.</strong> Acknowledge the problem quickly, even before you know the cause. "We're investigating errors at checkout" within minutes beats a perfect explanation two hours later. If customers find out from social media first, you've lost the story.</li>
+      <li><strong>Be right.</strong> Say only what you know; label what you don't. "We don't yet know whether data was affected; we'll say by 15:00" is honest. Guesses that later turn out wrong destroy trust.</li>
+      <li><strong>Be credible.</strong> Plain language, no spin, no minimising ("a small subset of users" when it's a third of them). People notice.</li>
+      <li><strong>Express empathy.</strong> Acknowledge the impact on people, briefly and sincerely: their work stopped, their payment failed.</li>
+      <li><strong>Promote action.</strong> Tell people what they can do: a workaround, what to avoid, whether to retry.</li>
+      <li><strong>Show respect.</strong> Treat readers as adults; don't hide behind legal phrasing.</li>
+    </ul>
+    <h3>Rhythm and roles</h3>
+    <p>During an incident, name one person as <strong>communications lead</strong>, separate from the people fixing it, so updates keep coming while engineers concentrate. Post on a fixed rhythm (every 30 minutes is common for serious incidents) and always say when the next update will come, even if the update is "no change yet". Predictable updates calm people; silence makes them assume the worst.</p>
+    <p>Afterwards, publish a <strong>postmortem</strong>: what happened, the impact, the timeline, the causes, and what you're changing, written without blame. Companies such as Cloudflare are known for detailed public postmortems; GitLab, after accidentally deleting a production database in 2017, even livestreamed its recovery. Openness after a failure usually earns more trust than the failure cost.</p>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 1 · Run the updates</b><span>Build an update and set the rhythm</span></div><div class="pb" data-plate="crisis"></div>
+    <figcaption class="pn">A three-hour checkout outage. Switch on the parts of a good update, then set when the first update goes out and how often you post after that. The timeline shows how long customers wait without news.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p2" data-ch data-num="2" data-title="Writing in public" data-short="Part 2 · In public">
+  <header class="opener"><div class="in"><span class="pt">2</span><div><h2>Writing in public</h2>
+    <p>Writing publicly about what you build and learn compounds: it sharpens your thinking, helps others, and brings opportunities to you. It also stays online forever.</p>
+    <p class="orig">Original series: lesson 17, Writing in Public</p></div></div></header>
+  <div class="col">
+    <p>Blog posts, talks, open-source READMEs, threads, newsletters and course notes are all writing in public. The idea of "learning in public", popularised by the developer Shawn Wang (swyx) in 2018, is to share what you're learning as you learn it, rather than waiting until you're an expert. Explaining something publicly forces you to understand it (Module 1), and readers correct you, which teaches you faster than any private notes.</p>
+    <h3>Writing that people want to read</h3>
+    <ul>
+      <li><strong>Write the post you wish you'd found</strong> when you were stuck. Specific problems with real solutions get read and shared for years.</li>
+      <li><strong>Lead with the point</strong>, in the first lines. Feeds and search snippets show only those.</li>
+      <li><strong>Show, with examples</strong>: code that runs, screenshots, numbers, the mistake you made.</li>
+      <li><strong>Be honest about uncertainty</strong>: "here's what worked for us" ages better than "the right way to do X".</li>
+      <li><strong>Be consistent</strong> rather than perfect: many good posts beat one masterpiece that never ships.</li>
+    </ul>
+    <h3>Before you hit publish</h3>
+    <ul>
+      <li><strong>Confidentiality</strong>: internal code names, customer names, unreleased plans, revenue numbers, security details, screenshots with private data. If in doubt, ask, or leave it out.</li>
+      <li><strong>Claims</strong>: "always", "never", "guaranteed", "the fastest": can you back them up? Absolute claims attract the wrong kind of attention.</li>
+      <li><strong>Attribution</strong>: credit sources and people; quote briefly and link rather than copying.</li>
+      <li><strong>Tone</strong>: would you be comfortable if the people you're writing about read it? They might.</li>
+      <li><strong>Your employer's policy</strong> on public writing, especially about your work.</li>
+      <li><strong>AI assistance</strong>: if a model helped you write, you're still responsible for every claim. Check facts, and keep your voice (AI Fundamentals, Module 12).</li>
+    </ul>
+  </div>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 2 · Check the post</b><span>Edit the draft</span></div><div class="pb" data-plate="publiccheck"></div>
+    <figcaption class="pn">A pre-publish checker running in your browser. It flags internal-looking code names, money figures, absolute claims, unsupported superlatives and email addresses, and shows how the first line appears in a feed preview. It's a prompt to look again, not a guarantee.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p3" data-ch data-num="3" data-title="Review quiz" data-short="Part 3 · Review">
+  <header class="opener"><div class="in"><span class="pt">3</span><div><h2>Review quiz</h2>
+    <p>Eight questions, mostly on this module, with a few from across the course.</p>
+    <p class="orig">Original series: Communicating at Scale course review</p></div></div></header>
+  <figure class="plate"><div class="pf"><div class="ph"><b>Plate 3 · Communicating at scale review</b><span>Answer all eight</span></div><div class="pb" data-plate="quiz"></div>
+    <figcaption class="pn">Your score isn't saved anywhere; it's just for you.</figcaption></div></figure>
+</section>
+
+<section class="chapter" id="ch-p4" data-ch data-num="4" data-title="Course wrap-up" data-short="Part 4 · Wrap-up">
+  <header class="opener"><div class="in"><span class="pt">4</span><div><h2>Course wrap-up</h2>
+    <p>Seventeen lessons, one habit: start from the person on the other end.</p>
+    <p class="orig">The whole series</p></div></div></header>
+  <div class="col">
+    <table>
+      <thead><tr><th>Situation</th><th>The habit that matters most</th></tr></thead>
+      <tbody>
+        <tr><td>Any writing</td><td>Point first, plain words, short sentences (Module 1)</td></tr>
+        <tr><td>Working out what you think</td><td>Write it down; find the hand-waving (Module 1)</td></tr>
+        <tr><td>Explaining something complex</td><td>Pick the picture that matches the idea's shape (Module 1)</td></tr>
+        <tr><td>Asking for help</td><td>Goal, specifics, what you tried, a specific ask (Module 1)</td></tr>
+        <tr><td>Writing for others at work</td><td>Name the reader; hunt your jargon (Module 2)</td></tr>
+        <tr><td>Getting a decision</td><td>A one-page memo with the ask on top (Module 2)</td></tr>
+        <tr><td>Reporting progress</td><td>Status first, specific, risks early (Module 2)</td></tr>
+        <tr><td>Documentation</td><td>One page, one job: tutorial, how-to, reference or explanation (Module 2)</td></tr>
+        <tr><td>Working across time zones</td><td>Write it down; meet rarely, with notes (Module 2)</td></tr>
+        <tr><td>Persuading</td><td>Situation, complication, question, answer (Module 3)</td></tr>
+        <tr><td>Showing data</td><td>One chart, one point, title with the takeaway (Module 3)</td></tr>
+        <tr><td>Demos</td><td>Rehearse one path; have a fallback (Module 3)</td></tr>
+        <tr><td>Skeptics</td><td>Steelman, engage, offer a smaller yes (Module 3)</td></tr>
+        <tr><td>Conversations</td><td>Listen to understand, then respond (Module 3)</td></tr>
+        <tr><td>Incidents</td><td>Be first, be right, keep a rhythm (Module 4)</td></tr>
+        <tr><td>Public writing</td><td>Share what you learn; check before you post (Module 4)</td></tr>
+      </tbody>
+    </table>
+    <div class="keyidea">Communication is a skill, not a talent. Like any skill it improves with practice and feedback: write something this week, show it to someone, and ask where they got lost.</div>
+  </div>
+</section>
+
+<section class="chapter" id="ch-end" data-ch data-num="End" data-title="Exercises and reading" data-short="Exercises">
+  <header class="opener"><div class="in"><span class="pt">∎</span><div><h2>Exercises</h2>
+    <p>Try each one before opening its solution.</p></div></div></header>
+  <div class="col">
+    <div class="ex"><p><strong>1. First update.</strong> Checkout errors started 10 minutes ago; you don't know why. Write the first public update.</p>
+      <details class="sol"><summary>Show the solution</summary><p>"We're investigating errors affecting checkout since 14:05 UTC. Some payments are failing; if yours did, you haven't been charged and can retry in a few minutes. Next update by 14:45 UTC."</p></details></div>
+    <div class="ex"><p><strong>2. Credibility.</strong> What's wrong with "A small number of users may have experienced some issues"?</p>
+      <details class="sol"><summary>Show the solution</summary><p>It's vague and minimising: how many, what issues, when? If the real number was large, readers will notice and stop trusting future updates. Say what happened and to whom, as precisely as you can.</p></details></div>
+    <div class="ex"><p><strong>3. Postmortem.</strong> Name the five sections of a public postmortem.</p>
+      <details class="sol"><summary>Show the solution</summary><p>Summary and impact; timeline; root causes and contributing factors; what went well and what didn't; and the specific changes you're making, with owners and dates. Written without blaming individuals.</p></details></div>
+    <div class="ex"><p><strong>4. Public post.</strong> Your draft says, "Project Falcon cut our infra bill by $1.2M and is the fastest search engine ever built." What do you check?</p>
+      <details class="sol"><summary>Show the solution</summary><p>Whether the code name and the cost figure are cleared for public use, and whether "fastest ever" can be backed up (it can't; say what you measured instead).</p></details></div>
+    <h3>The original lessons</h3>
+    <ol start="16">
+      <li><a href="https://www.kirupa.com/communication/crisis_communication.htm" target="_blank" rel="noopener">Communicating in a Crisis</a></li>
+      <li><a href="https://www.kirupa.com/communication/writing_in_public.htm" target="_blank" rel="noopener">Writing in Public</a></li>
+    </ol>
+    <h3>Further reading</h3>
+    <ul>
+      <li>US Centers for Disease Control and Prevention, <em>Crisis and Emergency Risk Communication (CERC)</em> manual.</li>
+      <li>Google, <em>Site Reliability Engineering</em> (2016), chapters on incident management and postmortem culture.</li>
+      <li>GitLab's public postmortem of its January 2017 database outage.</li>
+      <li>Shawn Wang (swyx), <em>Learn in Public</em> (2018).</li>
+      <li>Paul Graham, <em>Write Simply</em> (2021).</li>
+    </ul>
+  </div>
+  <div class="finish"><div class="ft"></div><div class="fm">
+    <div><h2>Course complete.</h2><p>That's all four modules of Communication. Mark this one finished, and revisit any module from the course page.</p></div>
+    <div class="acts"><button class="btn solid" data-finish>Mark this book as finished</button><a class="btn" href="#communication">Back to the course</a></div>
+  </div><div class="ft"></div></div>
+</section>
