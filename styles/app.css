@@ -549,3 +549,12 @@ html.focus-read .mast,html.focus-read footer.foot{opacity:.4}
 .upnext .t{display:grid;gap:2px;min-width:0}.upnext b{font:700 16px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .upnext small{font:13px var(--read);color:var(--ink2)}
 @media(max-width:520px){.upnext a{grid-template-columns:48px minmax(0,1fr)}.upnext .chip{display:none}}
+/* fan: size the covers from the tile's own width so the hand (and its spread) never leaves the box */
+.tile{min-width:0}
+.tile-body{container-type:inline-size;min-width:0}
+.fan{--cap:64px;--room:calc(100cqw - 24px - var(--more,0px));--w:min(var(--cap),calc(var(--room) / (1 + (var(--n) - 1) * .78)));max-width:100%;padding-left:6px}
+.tile.big .fan{--cap:108px}
+.fan:has(.fan-more){--more:56px}
+.fan:hover .fan-card{margin-left:calc(var(--w) * -.22)}
+.fan:hover .fan-card:first-child{margin-left:0}
+@media(max-width:700px){.fan{--w:var(--cap)}.fan:hover .fan-card{margin-left:8px}}
