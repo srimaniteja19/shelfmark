@@ -245,3 +245,13 @@ mark.hl[data-note]{text-decoration:underline dotted;text-decoration-thickness:2p
 .pk-all a small{grid-column:2;font:12px var(--read);color:var(--ink2)}
 .pk-all a[aria-current]{background:var(--t);color:var(--t-on)}.pk-all a[aria-current] small{color:inherit}
 .pp-weeks .st .meter{width:120px}
+.lib-tabs{display:flex;gap:0;padding:0 var(--gut);border-bottom:var(--bw) solid var(--ink);margin-top:clamp(20px,3vw,32px)}
+.lib-tabs a{padding:14px 20px;margin-bottom:calc(-1 * var(--bw));border:var(--bw) solid transparent;border-bottom:0;text-decoration:none;color:var(--ink2);font:700 13px var(--label);text-transform:uppercase;letter-spacing:.06em}
+.lib-tabs a:hover{color:var(--ink)}
+.lib-tabs a[aria-current]{color:var(--ink);background:var(--paper);border-color:var(--ink);box-shadow:inset 0 4px 0 var(--lime)}
+.library .lib-tabs+.home-courses{padding-top:clamp(24px,4vw,40px)}
+.pg-head{padding:clamp(32px,5vw,64px) var(--gut) 0}
+.pg-head h1{font-size:clamp(44px,7vw,96px);text-transform:uppercase;letter-spacing:-.055em;line-height:.88}
+.pg-head .kicker{margin:0 0 14px;color:var(--ink2)}.pg-head .kicker a{color:inherit}
+.pg-head .dek{margin:14px 0 0;font:500 18px/1.5 var(--disp);color:var(--ink2);max-width:56ch}
+.library .hero:has(+ .lib-tabs){border-bottom:0;padding-bottom:0}

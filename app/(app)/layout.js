@@ -15,6 +15,7 @@ export default async function AppLayout({ children }) {
       <nav className="foot-nav" aria-label="Courses">
         <Link href="/library">Library</Link>
         {data.courses.map(c => <Link key={c.key} href={`/courses/${c.hash}`} data-track={c.key}><i></i>{c.name}</Link>)}
+        <Link href="/library/progress">Your progress</Link>
         <Link href="/paths">Learning paths</Link>
         <Link href="/notes">My notes</Link>
       </nav>
