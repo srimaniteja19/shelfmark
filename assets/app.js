@@ -177,7 +177,13 @@ const BOOKS = [
     short: 'Plain words, clear thinking, good questions',
     sub: 'Why communication is part of building, plain language, writing as a way to think, explaining with pictures, and asking questions that get good answers.',
     parts: 6, plates: 5, minutes: 50, added: '14 Dec 2026',
-    src: 'lectures/cm-basics.html', js: 'lectures/cm-basics.js' }
+    src: 'lectures/cm-basics.html', js: 'lectures/cm-basics.js' },
+  { id: 'cm-work', ink: 'pink', track: 'cm', no: 2,
+    title: 'Writing at work',
+    short: 'Memos, updates, docs and async',
+    sub: 'The curse of knowledge, one-page memos, status updates people read, documentation people use, and working asynchronously across time zones.',
+    parts: 6, plates: 6, minutes: 50, added: '14 Dec 2026',
+    src: 'lectures/cm-work.html', js: 'lectures/cm-work.js' }
 ];
 
 /* each book prints in its own risograph ink; new books take the next ink in the ring */
@@ -240,6 +246,7 @@ const ART = {
     return o + `<path d="M74 75h16" stroke="${K}" stroke-width="4"/><path d="M86 68l8 7-8 7" fill="none" stroke="${K}" stroke-width="4"/>`; },
   landscape: () => { const P = [[30, 110, 7, W], [70, 88, 10, A], [120, 64, 14, B], [168, 38, 19, K]]; let o = `<path d="M18 130H190M18 130V14" stroke="${K}" stroke-width="3"/>`;
     P.forEach(([x, y, r, f]) => o += `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${K}" stroke-width="2.5"/>`); return o; },
+  'cm-work': () => `<rect x="20" y="20" width="160" height="110" fill="${W}" stroke="${K}" stroke-width="3"/><rect x="20" y="20" width="160" height="20" fill="${K}"/><rect x="32" y="50" width="56" height="16" fill="${A}" stroke="${K}" stroke-width="2"/><path d="M32 78h130M32 92h110M32 106h120M32 120h80" stroke="${K}" stroke-width="5" opacity=".25"/>`,
   'cm-basics': () => { let o = '';
     for (let i = 0; i < 5; i++) o += `<path d="M14 ${24 + i * 12}h${150 - (i * 37) % 60}" stroke="${K}" stroke-width="5" stroke-linecap="round" opacity=".35"/>`;
     return o + `<path d="M14 104h120" stroke="${K}" stroke-width="8" stroke-linecap="round"/><rect x="146" y="90" width="44" height="28" fill="${A}" stroke="${K}" stroke-width="2.5"/><path d="M154 104l8 7 16-15" fill="none" stroke="${K}" stroke-width="3.5" stroke-linecap="round"/>`; },
