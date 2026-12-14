@@ -1,3 +1,4 @@
+import InstallApp from '@/components/InstallApp';
 import Link from 'next/link';
 import Masthead from '@/components/Masthead';
 import Search from '@/components/Search';
@@ -31,7 +32,7 @@ export default async function AppLayout({ children }) {
         <Link href="/notes">My notes</Link>
         <OwnerLink href="/library/requests">Requests</OwnerLink>
       </nav>
-      <div className="foot-bot"><span>Shelfmark · {new Date().getFullYear()}</span><span>Press <kbd>/</kbd> to search · <kbd>?</kbd> for shortcuts</span></div>
+      <div className="foot-bot"><span>Shelfmark · {new Date().getFullYear()}</span><span>Press <kbd>/</kbd> to search · <kbd>?</kbd> for shortcuts</span><InstallApp className="foot-install">Install the app</InstallApp></div>
     </footer>
     <Search />
     <Shortcuts />

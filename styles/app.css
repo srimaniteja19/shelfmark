@@ -565,3 +565,18 @@ html.focus-read .mast,html.focus-read footer.foot{opacity:.4}
 .fan:hover .fan-more{transform:rotate(0)}
 .fan-more:hover{transform:translateY(-6px)!important}
 @media(max-width:700px){.fan-more{transform:none;margin-left:8px}}
+
+/* =================== installed app =================== */
+.ac-install:empty{display:none}
+.ac-install{margin-top:14px;padding-top:14px;border-top:2px dashed var(--ink)}
+.ios-help{margin:10px 0 0;font-size:14px;line-height:1.5}
+.ios-help svg{width:16px;height:16px;vertical-align:-3px}
+.foot-install{font:700 11px var(--label);text-transform:uppercase;letter-spacing:.05em;color:inherit;background:none;border:2px solid currentColor;padding:6px 10px;cursor:pointer}
+.foot-install:hover{background:var(--lime);color:#111;border-color:var(--lime)}
+.foot-bot .ios-help{flex-basis:100%;text-align:right}
+@media(display-mode:standalone){
+  .mast{padding-top:calc(12px + env(safe-area-inset-top))}
+  body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  .foot{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+  html{overscroll-behavior-y:none}
+}

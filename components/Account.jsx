@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCatalog } from './Catalog';
 import { useSync, useStore, push, signOut } from '@/lib/progress';
+import InstallApp from './InstallApp';
 
 const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 10 ? 'just now' : s < 60 ? s + ' seconds ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; };
 
@@ -44,6 +45,7 @@ export default function Account() {
           <p className="st" role="status">{st}</p>
           {S.user?.admin && <p className="ac-links"><a href="/library/requests">Course requests</a></p>}
           <div className="acts"><button type="button" className="btn solid" onClick={() => push()}>Sync now</button><button type="button" className="btn" onClick={signOut}>Sign out</button></div>
+          <div className="ac-install"><InstallApp className="btn">Install Shelfmark as an app</InstallApp></div>
         </div>
       </div>}
     </div>
