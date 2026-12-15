@@ -29,7 +29,7 @@ export default async function Course({ params }) {
         <div className="ch-side">
           <div className="ch-prog"><b><DoneCount course={c.key} /><small>/{built.length}</small></b><span className="lbl">modules finished · about {Math.round(minutes / 60)} h</span></div>
           {c.credit
-            ? <p className="credit">Syllabus follows <a href={c.credit.url} target="_blank" rel="noopener">{c.credit.title}</a> by {c.credit.name}. The text, examples and plates here are written fresh; each module links to his original articles for further reading.</p>
+            ? <p className="credit">Syllabus follows <a href={c.credit.url} target="_blank" rel="noopener">{c.credit.title}</a> by {c.credit.name}{(c.credit.also || []).map(x => <span key={x.url}>; module {x.module} is based on <a href={x.url} target="_blank" rel="noopener">{x.title}</a> by {x.name}</span>)}. The text, examples and plates here are written fresh; each module links to its original sources for further reading.</p>
             : <p className="credit">An original Shelfmark course: long-form lectures with interactive plates, exercises and further reading.</p>}
         </div>
       </section>
@@ -42,8 +42,10 @@ export default async function Course({ params }) {
                 <span className="mno">{c.code} {String(m.no).padStart(2, '0')}</span>
                 {b ? <ViewTransition name={`book-${b.id}`} share="morph" default="none"><Link href={bookPath(b)} className="mcov" aria-label={`Open ${m.title}`} dangerouslySetInnerHTML={{ __html: mini(b) }} /></ViewTransition> : <span className="mcov"><span className="ghost"></span></span>}
                 <div className="mtxt"><h3>{b ? <Link href={bookPath(b)}>{m.title}</Link> : m.title}</h3><p>{m.short}</p>
-                  {m.lessons.length > 0 && <details><summary>{m.lessons.length} lessons in the original series</summary><ol>{m.lessons.map(([n, t, slug]) => (
-                    <li key={n}><span className="lbl">{n}</span><span>{t}</span><a href={`${c.credit.base}${slug}.htm`} target="_blank" rel="noopener" aria-label={`Read ${t} on kirupa.com`}>kirupa.com ↗</a></li>))}</ol></details>}
+                  {m.lessons.length > 0 && <details><summary>{m.source ? <>Based on {m.source.author}’s essay</> : <>{m.lessons.length} lessons in the original series</>}</summary><ol>{m.lessons.map(([n, t, slug, src]) => {
+                    // a lesson links to the course's original series, or to its own source when it has one
+                    const href = src?.url || `${c.credit.base}${slug}.htm`, site = src?.site || 'kirupa.com';
+                    return <li key={n}><span className="lbl">{n}</span><span>{t}</span><a href={href} target="_blank" rel="noopener" aria-label={`Read ${t} on ${site}`}>{site} ↗</a></li>; })}</ol></details>}
                 </div>
                 <div className="mside">{b ? <><StatusChip id={b.id} /><Meter id={b.id} /><span className="lbl">{b.parts} parts · {b.plates} plates · {b.minutes} min</span></> : <span className="chip todo">Not yet written</span>}</div>
               </article>
