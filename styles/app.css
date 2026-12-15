@@ -685,3 +685,8 @@ mark.hl{background-color:transparent;box-shadow:none;background-image:linear-gra
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 @media(min-width:901px){.stop-rib span{left:auto;right:calc(100% + 10px);bottom:2px;box-shadow:-3px 3px 0 var(--t,var(--lime))}}
 @media(max-width:900px){.stop-rib span{bottom:auto;top:8px}}
+
+/* illustrations inside lectures (drawn, theme-aware SVG) */
+.illo{margin:8px 0 30px;border:var(--bw) solid var(--ink);background:var(--paper);box-shadow:6px 6px 0 var(--ink);overflow:hidden}
+.illo figcaption{border-top:var(--bw) solid var(--ink);padding:10px 14px;font:700 12px/1.5 var(--label);text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
+[data-skin=night] .illo{box-shadow:6px 6px 0 var(--t)}
