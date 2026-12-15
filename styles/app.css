@@ -868,3 +868,8 @@ section.rs-map,section.rs-watch,section.rs-start,section.rs-follow{margin-top:va
 .ci:hover .res .edit,.res .edit:focus-visible{opacity:1}
 @media(hover:none){.res .edit{opacity:.7}}
 .fc-go{min-height:36px}
+
+/* interview-style lectures: company tags and trap callouts */
+.col h3 .qtag{display:inline-block;margin-left:10px;vertical-align:3px;font:700 10px/1 var(--label);text-transform:uppercase;letter-spacing:.06em;padding:4px 7px;border:1.5px solid var(--ink);background:var(--t-tint);color:var(--ink);white-space:nowrap}
+.col p.trap{border-left:5px solid var(--t);padding:10px 14px;background:color-mix(in oklab,var(--t) 12%,transparent)}
+.col h3:has(.qtag){flex-wrap:wrap;row-gap:6px}.col h3 .qtag{margin-left:0;flex:none}
