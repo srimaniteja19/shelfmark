@@ -4,7 +4,7 @@ import { useSync } from '@/lib/progress';
 
 export default function LibraryTabs({ current }) {
   const S = useSync();
-  const tabs = [['courses', '/library', 'Courses'], ['progress', '/library/progress', 'Your progress']];
+  const tabs = [['courses', '/library', 'Courses'], ['progress', '/library/progress', 'Your progress'], ['resources', '/library/resources', 'Resources']];
   if (S.user?.admin || current === 'requests') tabs.push(['requests', '/library/requests', 'Requests']);
   return (
     <nav className="lib-tabs" aria-label="Library sections">

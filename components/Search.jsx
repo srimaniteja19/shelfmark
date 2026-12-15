@@ -117,6 +117,7 @@ export default function Search() {
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library'); }}><i></i>Library</button>
               {COURSES.map(c => <button type="button" key={c.key} data-track={c.key} onClick={() => { hide(); router.push(coursePath(c)); }}><i></i>{c.name}</button>)}
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library/progress'); }}><i></i>Your progress</button>
+              <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library/resources'); }}><i></i>Resources</button>
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/paths'); }}><i></i>Learning paths</button>
               <button type="button" data-track="courses" onClick={() => { hide(); router.push('/notes'); }}><i></i>My notes</button>
               {S.user?.admin && <button type="button" data-track="courses" onClick={() => { hide(); router.push('/library/requests'); }}><i></i>Requests</button>}

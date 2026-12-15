@@ -50,7 +50,7 @@ export async function POST(req) {
     await ensureSchema();
     const body = await req.json().catch(() => null);
     if (!body) return json({ error: 'Send JSON.' }, 400);
-    const { courses = [], modules = [], assets = [], paths = [], videos = [], remove = {} } = body;
+    const { courses = [], modules = [], assets = [], paths = [], videos = [], roadmaps = [], remove = {} } = body;
 
     for (const c of courses) {
       if (!ID.test(c.key || '') || !ID.test(c.hash || '') || !c.name || !c.code) return json({ error: `Course needs key, hash, code and name: ${c.key}` }, 400);
@@ -85,11 +85,22 @@ export async function POST(req) {
         [v.module_id, v.request_id || null, v.chapter || null, v.title, v.youtube_id, v.seconds | 0, v.status === 'published' ? 'published' : 'draft']);
     }
     for (const id of remove.videos || []) await q(`delete from videos where id = $1`, [id]);
+    // roadmaps: { key, title, subtitle?, source?, data, position? }. Links you saved on the page are kept unless the upload sets them.
+    for (const r of roadmaps) {
+      if (!r.key || !r.title || !r.data?.items) return json({ error: 'A roadmap needs key, title and data.items.' }, 400);
+      const [old] = await q(`select data from roadmaps where key = $1`, [r.key]);
+      const keep = new Map((old?.data?.items || []).map(i => [i.n, i]));
+      for (const i of r.data.items) for (const k of ['article', 'video']) { const was = keep.get(i.n)?.[k]?.url; if (was && i[k] && !i[k].url) i[k].url = was; }
+      await q(`insert into roadmaps(key, title, subtitle, source, data, position, updated_at) values ($1,$2,$3,$4,$5::jsonb,$6, now())
+        on conflict (key) do update set title=excluded.title, subtitle=excluded.subtitle, source=excluded.source, data=excluded.data, position=excluded.position, updated_at=now()`,
+        [r.key, r.title, r.subtitle || '', r.source || '', JSON.stringify(r.data), r.position || 0]);
+    }
+    for (const k of remove.roadmaps || []) await q(`delete from roadmaps where key = $1`, [k]);
     for (const key of remove.paths || []) await q(`delete from paths where key = $1`, [key]);
     for (const id of remove.modules || []) await q(`delete from modules where id = $1`, [id]);
     for (const key of remove.courses || []) await q(`delete from courses where key = $1`, [key]);
 
     revalidatePath('/', 'layout');
-    return json({ ok: true, courses: courses.map(c => c.key), paths: paths.map(p => p.key), modules: written, videos: videos.length, assets: assets.map(a => a.path), removed: remove });
+    return json({ ok: true, courses: courses.map(c => c.key), paths: paths.map(p => p.key), modules: written, videos: videos.length, roadmaps: roadmaps.map(r => r.key), assets: assets.map(a => a.path), removed: remove });
   } catch (e) { return fail(e); }
 }

@@ -28,6 +28,7 @@ export default async function AppLayout({ children }) {
         <h2>Your library</h2>
         <Link href="/library">Library</Link>
         <Link href="/library/progress">Your progress</Link>
+        <Link href="/library/resources">Resources</Link>
         <Link href="/paths">Learning paths</Link>
         <Link href="/notes">My notes</Link>
         <OwnerLink href="/library/requests">Requests</OwnerLink>
