@@ -4,12 +4,13 @@ import Masthead from '@/components/Masthead';
 import Search from '@/components/Search';
 import HashRedirect from '@/components/HashRedirect';
 import { CatalogProvider } from '@/components/Catalog';
-import { getCatalogData } from '@/lib/content';
+import { getCatalogData, getContentVersion } from '@/lib/content';
+import ContentWatcher from '@/components/ContentWatcher';
 import OwnerLink from '@/components/OwnerLink';
 import Shortcuts from '@/components/Shortcuts';
 
 export default async function AppLayout({ children }) {
-  const full = await getCatalogData();
+  const [full, version] = await Promise.all([getCatalogData(), getContentVersion().catch(() => '0')]);
   // the browser only needs names and module metadata, not course outlines (which can list unpublished modules)
   const data = { courses: full.courses.map(({ parts, blurb, ...c }) => c), books: full.books };
   return (<CatalogProvider data={data}>
@@ -38,5 +39,6 @@ export default async function AppLayout({ children }) {
     <Search />
     <Shortcuts />
     <HashRedirect />
+    <ContentWatcher version={version} />
   </CatalogProvider>);
 }
