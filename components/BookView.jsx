@@ -43,7 +43,7 @@ export default function BookView({ b, c, m, cat, preview = null, videos = [] }) 
       </nav>
       {!preview && <Highlighter id={b.id} />}
       <ProgressRail id={b.id} chapters={L.chapters} />
-      <Reader minutes={b.minutes} id={b.id} js={b.js ? `/lectures/${b.id}.js` : null} kit={!!c.credit} />
+      <Reader minutes={b.minutes} id={b.id} js={b.js ? `/lectures/${b.id}.js?v=${b.v || 0}` : null} kit={!!c.credit} />
     </div>
   );
 }

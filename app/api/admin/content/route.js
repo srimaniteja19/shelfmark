@@ -101,6 +101,9 @@ export async function POST(req) {
     for (const key of remove.courses || []) await q(`delete from courses where key = $1`, [key]);
 
     revalidatePath('/', 'layout');
+    // plates scripts and lecture assets are route handlers: refresh each one that changed
+    for (const m of modules) revalidatePath(`/lectures/${m.id}.js`);
+    for (const a of assets) if (String(a.path).startsWith('lectures/')) revalidatePath('/' + a.path);
     return json({ ok: true, courses: courses.map(c => c.key), paths: paths.map(p => p.key), modules: written, videos: videos.length, roadmaps: roadmaps.map(r => r.key), assets: assets.map(a => a.path), removed: remove });
   } catch (e) { return fail(e); }
 }
