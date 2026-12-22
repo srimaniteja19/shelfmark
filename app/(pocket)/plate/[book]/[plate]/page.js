@@ -27,7 +27,7 @@ export default async function Pocket({ params }) {
   const { cat, b, c, all, i, p } = d, prev = all[i - 1], next = all[i + 1];
   const href = q => `/plate/${b.id}/${q.name}`;
   return (
-    <div className="view pocket" data-track={b.track} data-ink={b.ink} data-book={b.id}>
+    <div className="view pocket-page" data-track={b.track} data-ink={b.ink} data-book={b.id}>
       <header className="pk-head">
         <Link className="pk-back" href={`${cat.bookPath(b)}#ch-${p.ch}`}><svg aria-hidden="true"><use href="#i-back" /></svg><span><small>{cat.shelfmark(b)} · {p.part}</small><b>{b.title}</b></span></Link>
         <span className="pk-count lbl">Plate {i + 1} of {all.length}</span>
