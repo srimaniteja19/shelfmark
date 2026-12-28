@@ -57,6 +57,8 @@
 .toc ol{list-style:none;margin:0;padding:0}
 .toc li+li{border-top:2px solid var(--ink)}
 .toc a{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 14px;text-decoration:none;font:600 16px/1.25 var(--disp);min-height:46px}
+.toc a span{min-width:0;overflow-wrap:anywhere}
+.toc a .tick,.toc a span:first-child{overflow-wrap:normal}
 .toc a:hover{background:var(--t-tint)}
 .toc a span:first-child{font:700 12px var(--label);text-transform:uppercase}
 .toc .tick{width:22px;height:22px;border:2px solid var(--ink);display:grid;place-items:center}
