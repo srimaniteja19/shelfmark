@@ -30,15 +30,15 @@ export default async function Pocket({ params }) {
     <div className="view pocket-page" data-track={b.track} data-ink={b.ink} data-book={b.id}>
       <header className="pk-head">
         <Link className="pk-back" href={`${cat.bookPath(b)}#ch-${p.ch}`}><svg aria-hidden="true"><use href="#i-back" /></svg><span><small>{cat.shelfmark(b)} · {p.part}</small><b>{b.title}</b></span></Link>
-        <span className="pk-count lbl">Plate {i + 1} of {all.length}</span>
+        <span className="pk-count lbl">{i + 1} of {all.length}</span>
         <Skins />
       </header>
       <div className="pk-stage"><PocketPlate html={p.html} js={b.js ? `/lectures/${b.id}.js` : null} kit={!!c.credit} /></div>
-      <nav className="pk-nav" aria-label="Other plates in this module">
+      <nav className="pk-nav" aria-label="Other things to try in this module">
         {prev ? <Link className="btn" href={href(prev)}><svg aria-hidden="true"><use href="#i-back" /></svg> {prev.title}</Link> : <span />}
         {next ? <Link className="btn solid" href={href(next)}>{next.title} <svg aria-hidden="true"><use href="#i-arrow" /></svg></Link> : <Link className="btn" href={cat.bookPath(b)}>Back to the module</Link>}
       </nav>
-      <section className="pk-all"><span className="lbl">All plates in {cat.shelfmark(b)}</span>
+      <section className="pk-all"><span className="lbl">Everything to try in {cat.shelfmark(b)}</span>
         <ol>{all.map((q, k) => <li key={q.name}><Link href={href(q)} aria-current={k === i ? 'page' : undefined}><span className="lbl">{String(k + 1).padStart(2, '0')}</span>{q.title}<small>{q.part}</small></Link></li>)}</ol>
       </section>
     </div>

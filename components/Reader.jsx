@@ -24,7 +24,7 @@ export default function Reader({ id, js, kit, minutes = 60 }) {
     const pockets = [...lec.querySelectorAll('figure.plate')].map(fig => {
       const name = fig.querySelector('[data-plate]')?.dataset.plate, ph = fig.querySelector('.ph');
       if (!name || name === 'cover' || !ph) return null;
-      const a = document.createElement('a'); a.className = 'pocket'; a.href = `/plate/${id}/${name}`; a.title = 'Open this plate on its own';
+      const a = document.createElement('a'); a.className = 'pocket'; a.href = `/plate/${id}/${name}`; a.title = 'Open this on its own';
       a.innerHTML = '<svg aria-hidden="true"><use href="#i-pocket"/></svg><span>Open alone</span>'; ph.appendChild(a); return a;
     }).filter(Boolean);
 

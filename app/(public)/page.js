@@ -42,7 +42,7 @@ export default async function Home() {
 
       <section className="ld-feats">
         <article data-ink="lime"><span className="stk b">01</span><h2>Long-form, in order</h2><p>Each course runs module by module, from first principles to production, with exercises and worked solutions at the end of every part.</p></article>
-        <article data-ink="pink"><span className="stk b">02</span><h2>Plates you can play with</h2><p>Every module has interactive plates: drag a slider, run a simulation, break something on purpose and watch what happens.</p></article>
+        <article data-ink="pink"><span className="stk b">02</span><h2>Try the ideas</h2><p>Where trying helps, you can: train a small model, step through an algorithm, or put in your own numbers. Everything else is a clear diagram or example.</p></article>
         <article data-ink="violet"><span className="stk b">03</span><h2>Progress that follows you</h2><p>Parts you have read are ticked off as you scroll. Sign in anywhere and pick up exactly where you stopped.</p></article>
       </section>
 
