@@ -89,7 +89,7 @@ function UpNext({ books, s, cat }) {
   if (!next.length) return null;
   return (
     <div className="upnext"><span className="lbl">Up next in this course</span>
-      <ol>{next.map(b => { const [t, c] = status(s, b); return <li key={b.id}><Link href={cat.bookPath(b)}><span className="no">{cat.shelfmark(b)}</span><span className="t"><b>{b.title}</b><small>{b.minutes} min · {b.plates} plates</small></span><span className={'chip ' + c}>{t}</span></Link></li>; })}</ol>
+      <ol>{next.map(b => { const [t, c] = status(s, b); return <li key={b.id}><Link href={cat.bookPath(b)}><span className="no">{cat.shelfmark(b)}</span><span className="t"><b>{b.title}</b><small>{b.minutes} min · {b.plates} interactive</small></span><span className={'chip ' + c}>{t}</span></Link></li>; })}</ol>
     </div>
   );
 }

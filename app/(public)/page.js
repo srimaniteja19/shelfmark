@@ -36,7 +36,7 @@ export default async function Home() {
       <section className="ld-stats" aria-label="What is inside">
         <div><b>{COURSES.length}</b><span>courses</span></div>
         <div><b>{BOOKS.length}</b><span>modules</span></div>
-        <div><b>{plates}</b><span>interactive plates</span></div>
+        <div><b>{plates}</b><span>interactives</span></div>
         <div><b>{hours} h</b><span>of reading</span></div>
       </section>
 

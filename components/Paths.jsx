@@ -69,7 +69,7 @@ export function PathPlan({ path }) {
             const [t, c] = status(s, b);
             return <li key={b.id} data-track={b.track} data-ink={b.ink}>
               <Link href={cat.bookPath(b)} className="pp-mod"><span dangerouslySetInnerHTML={{ __html: cat.mini(b) }} style={{ display: 'contents' }} />
-                <span className="t"><small className="lbl">{cat.shelfmark(b)} · {cat.courseOf(b).name}</small><b>{b.title}</b><small>{b.minutes} min · {b.plates} plates</small></span></Link>
+                <span className="t"><small className="lbl">{cat.shelfmark(b)} · {cat.courseOf(b).name}</small><b>{b.title}</b><small>{b.minutes} min · {b.plates} interactive</small></span></Link>
               <span className="st"><span className={'chip ' + c}>{t}</span><span className="meter"><i style={{ width: pct(s, b) + '%' }}></i></span></span>
             </li>;
           })}</ul>

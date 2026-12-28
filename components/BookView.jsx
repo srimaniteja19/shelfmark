@@ -23,7 +23,7 @@ export default function BookView({ b, c, m, cat, preview = null, videos = [] }) 
           <div>
             <div className="num"><span className="stk b">{shelfmark(b)}</span><span className="stk r">{c.name}</span></div>
             <h1>{b.title}</h1><p className="sub">{b.sub}</p>
-            <div className="facts"><span className="chip">{b.parts} parts</span><span className="chip">{b.plates} interactive plates</span><span className="chip">about {b.minutes} min</span><StatusChip id={b.id} /></div>
+            <div className="facts"><span className="chip">{b.parts} parts</span><span className="chip">{b.plates} interactive</span><span className="chip">about {b.minutes} min</span><StatusChip id={b.id} /></div>
           </div>
           <div className="art" id="cover-art" dangerouslySetInnerHTML={{ __html: L.coverArt }} />
         </div>

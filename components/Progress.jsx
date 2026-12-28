@@ -28,7 +28,7 @@ export function Resume() {
   const s = useStore(), { BOOKS, bookPath, mini, shelfmark } = useCatalog(), b = latest(s, BOOKS);
   if (!b) return null;
   const r = s.books[b.id], started = r && (r.last || Object.keys(r.read || {}).length);
-  const where = started && r.lastTitle ? `Stopped at ${r.lastTitle}` : `${b.parts} parts · ${b.plates} plates · about ${b.minutes} min`;
+  const where = started && r.lastTitle ? `Stopped at ${r.lastTitle}` : `${b.parts} parts · ${b.plates} interactive · about ${b.minutes} min`;
   return (
     <Link className="resume" href={bookPath(b)} onClick={() => started && continueAt(b.id, r)} data-track={b.track} data-ink={b.ink}>
       <span dangerouslySetInnerHTML={{ __html: mini(b) }} style={{ display: 'contents' }} />

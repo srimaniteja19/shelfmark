@@ -23,14 +23,14 @@ export default async function Course({ params }) {
       <Crumbs items={[['Library', '/library'], [c.name]]} />
       <section className="ch-head">
         <div>
-          <p className="lbl"><Link href="/library">Library</Link> · <Link href={`/notes?course=${c.hash}`}>My notes</Link> · {mods.length} {mods.length === 1 ? 'module' : 'modules'}{lessons ? ` · ${lessons} lessons` : ''} · {plates} interactive plates</p>
+          <p className="lbl"><Link href="/library">Library</Link> · <Link href={`/notes?course=${c.hash}`}>My notes</Link> · {mods.length} {mods.length === 1 ? 'module' : 'modules'}{lessons ? ` · ${lessons} lessons` : ''} · {plates} interactive</p>
           <h1>{c.name}</h1><p className="dek">{c.blurb}</p>
         </div>
         <div className="ch-side">
           <div className="ch-prog"><b><DoneCount course={c.key} /><small>/{built.length}</small></b><span className="lbl">modules finished · about {Math.round(minutes / 60)} h</span></div>
           {c.credit
             ? <p className="credit">Syllabus follows <a href={c.credit.url} target="_blank" rel="noopener">{c.credit.title}</a> by {c.credit.name}{(c.credit.also || []).map(x => <span key={x.url}>; module {x.module} is based on <a href={x.url} target="_blank" rel="noopener">{x.title}</a> by {x.name}</span>)}. The text, examples and plates here are written fresh; each module links to its original sources for further reading.</p>
-            : <p className="credit">An original Shelfmark course: long-form lectures with interactive plates, exercises and further reading.</p>}
+            : <p className="credit">An original Shelfmark course: long-form lectures with worked examples, exercises and further reading.</p>}
         </div>
       </section>
       <div className="ch-body stagger">{c.parts.map(p => ({ ...p, modules: c.credit ? p.modules : p.modules.filter(m => bookFor(c, m.no)) })).filter(p => p.modules.length).map((p, pi) => (
@@ -47,7 +47,7 @@ export default async function Course({ params }) {
                     const href = src?.url || `${c.credit.base}${slug}.htm`, site = src?.site || 'kirupa.com';
                     return <li key={n}><span className="lbl">{n}</span><span>{t}</span><a href={href} target="_blank" rel="noopener" aria-label={`Read ${t} on ${site}`}>{site} ↗</a></li>; })}</ol></details>}
                 </div>
-                <div className="mside">{b ? <><StatusChip id={b.id} /><Meter id={b.id} /><span className="lbl">{b.parts} parts · {b.plates} plates · {b.minutes} min</span></> : <span className="chip todo">Not yet written</span>}</div>
+                <div className="mside">{b ? <><StatusChip id={b.id} /><Meter id={b.id} /><span className="lbl">{b.parts} parts · {b.plates} interactive · {b.minutes} min</span></> : <span className="chip todo">Not yet written</span>}</div>
               </article>
             );
           })}
